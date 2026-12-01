@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react
 
 import styles from "./TimetableBuilder.module.css";
 import { SearchableSelect } from "./SearchableSelect";
+import { TimetableMeetingMover } from "./TimetableMeetingMover";
 import { fmtClockRange } from "@/lib/clock-time";
 import {
   adminTimetableBoard,
@@ -724,6 +725,7 @@ export function TimetableBuilder() {
   }
 
   return (
+    <>
     <div className={styles.wrap}>
       <div className={styles.gridCard}>
         <table className={styles.table}>
@@ -1114,5 +1116,13 @@ export function TimetableBuilder() {
         </div>
       </aside>
     </div>
+    <TimetableMeetingMover
+      groupId={groupId}
+      assigned={assigned}
+      clocks={clocks}
+      rooms={rooms}
+      onChanged={() => void loadBoard()}
+    />
+    </>
   );
 }

@@ -1415,6 +1415,13 @@ export function JournalClient({
     () => visibleMeetings.find((m) => String(m.course_meeting_id) === meetingId) ?? null,
     [visibleMeetings, meetingId],
   );
+  /** Dərsin tələbə siyahısındakı hər kəsə qiymət və ya davamiyyət yazılıb (boş xana yoxdur). */
+  function meetingFullyFilled(mid: string): boolean {
+    const cellMap = meetingWindowCellsByMeetingId[mid] ?? {};
+    const students = roster.filter((s) => inMeetingScope(mid, s.student_id));
+    if (students.length === 0) return false;
+    return students.every((s) => meetingCombinedDisplay(cellMap, s.student_id).trim() !== "");
+  }
   const attendanceCanConfirm = useMemo(() => {
     const today = todayInBaku();
     return (
@@ -1422,9 +1429,10 @@ export function JournalClient({
         if (Object.keys(meetingPendingByKey).some((k) => k.startsWith(`${mid}:`))) return true;
         const cellMap = meetingWindowCellsByMeetingId[mid] ?? {};
         return Object.values(cellMap).some((c) => String(c.value ?? "").trim() !== "");
-      }).length > 0
+      }).filter((mid) => meetingFullyFilled(mid)).length > 0
     );
-  }, [selectedMeeting, meetingLockedById, meetingPendingByKey, meetingWindowCellsByMeetingId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMeeting, meetingLockedById, meetingPendingByKey, meetingWindowCellsByMeetingId, roster, meetingScopeById, evalAttendance, evalSeminar]);
   /** Kollokvium siyahıdakı hər tələbəyə qiymət yazılmadan təsdiqlənmir; referat üçün ən azı bir qiymət kifayətdir. */
   function exerciseGradedForConfirm(exType: "colloquium" | "referat", exerciseId: string): boolean {
     const pts = exercisePointsByExerciseId[exerciseId] ?? {};
@@ -1583,6 +1591,10 @@ export function JournalClient({
       meetingHasStoredValues,
     );
     if (confirmIds.length === 0) return;
+    if (!confirmIds.every((mid) => meetingFullyFilled(mid))) {
+      setErr("Bütün tələbələrə qiymət və ya davamiyyət yazılmayıb. Təsdiqdən əvvəl boş xanaları doldurun");
+      return;
+    }
     const when = selectedMeeting ? fmtMeeting(selectedMeeting) : "Seçilmiş dərs";
     if (
       !window.confirm(
@@ -1973,7 +1985,12 @@ export function JournalClient({
                   ? `${meetingPendingCount} dəyişiklik yadda saxlanır`
                   : attendanceCanConfirm && selectedMeeting
                     ? `${fmtMeeting(selectedMeeting)} təsdiqlənəcək.`
-                    : "Dəyişiklik yoxdur"}
+                    : selectedMeeting &&
+                        !meetingLockedById[String(selectedMeeting.course_meeting_id)] &&
+                        meetingHasStoredValues(String(selectedMeeting.course_meeting_id)) &&
+                        !meetingFullyFilled(String(selectedMeeting.course_meeting_id))
+                      ? "Təsdiq üçün bütün tələbələrə qiymət və ya davamiyyət yazılmalıdır"
+                      : "Dəyişiklik yoxdur"}
             </div>
             {incompleteStudentIds.size > 0 ? (
               <p className={styles.leaveBanner}>
@@ -2374,7 +2391,7 @@ export function JournalClient({
                       <p className={styles.exerciseHint}>
                         {exType === "colloquium"
                           ? "Tarix limiti dayandırılıb. Açılmış tarixi dəyişmək və silmək olar. Təsdiqlənmiş tarix bağlı qalır."
-                          : "Referat 1 dəfə yazılır və hər tarix 1 həftə aktivdir."}
+                          : "Referat 1 dəfə yazılır və hər tarix 1 həftə aktivdir. Təsdiqlənməmiş tarixi silmək olar."}
                       </p>
                       {err ? <p className={styles.exerciseError}>{err}</p> : null}
                     </div>
@@ -2388,7 +2405,8 @@ export function JournalClient({
                             const appealKey = `ex:${eid}`;
                             const appeal = String(it.unlock_request ?? "").trim();
                             const canAppeal = !it.editable;
-                            const canEditDate = exType === "colloquium" && !it.confirmed;
+                            const canEditDate = !it.confirmed && (exType === "colloquium" || Boolean(it.editable));
+                            const canDeleteDate = !it.confirmed && !journalClosed;
                             const canConfirmDate = !it.confirmed && Boolean(it.editable) && exerciseGradedForConfirm(exType, eid);
                             return (
                             <th key={eid} className={`${styles.th} ${styles.thCell}`}>
@@ -2458,7 +2476,7 @@ export function JournalClient({
                                 {canAppeal && appeal && appealOpenId !== appealKey ? (
                                   <div className={styles.appealNote}>Müraciət göndərilib</div>
                                 ) : null}
-                                {canEditDate ? (
+                                {canDeleteDate ? (
                                   <button
                                     type="button"
                                     className={styles.exerciseDeleteBtn}

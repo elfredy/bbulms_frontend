@@ -630,6 +630,67 @@ export async function adminTimetableBackfillPast(body: {
   };
 }
 
+export type TimetableMeetingItem = {
+  id: string;
+  meeting_date: string | null;
+  week_day: number | null;
+  week_type: number;
+  clock_id: string | null;
+  room_id: string | null;
+  room_name: string | null;
+  lesson_type_id: string | null;
+  course_group_id: string | null;
+  confirmed: boolean;
+  has_marks: boolean;
+  moved: boolean;
+  moved_from_date: string | null;
+};
+
+export async function adminTimetableMeetings(opts: {
+  course_id: string;
+  lesson_type_id?: string | null;
+  course_group_id?: string | null;
+}): Promise<{ ok: true; items: TimetableMeetingItem[] } | { ok: false; error: string }> {
+  const q = new URLSearchParams({ course_id: opts.course_id });
+  if (opts.lesson_type_id) q.set("lesson_type_id", opts.lesson_type_id);
+  if (opts.course_group_id) q.set("course_group_id", opts.course_group_id);
+  const res = await fetch(`/api/admin/timetable/meetings?${q.toString()}`, { credentials: "include", cache: "no-store" });
+  if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Dərslər yüklənmədi" };
+  const data = (await res.json()) as { items?: TimetableMeetingItem[] };
+  return { ok: true, items: data.items ?? [] };
+}
+
+export async function adminTimetableMoveMeeting(body: {
+  education_group_id: string;
+  meeting_id: string;
+  new_date: string;
+  clock_id?: string | null;
+  room_id?: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await fetch("/api/admin/timetable/move-meeting", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Dərsin yeri dəyişmədi" };
+  return { ok: true };
+}
+
+export async function adminTimetableRestoreMeeting(body: {
+  education_group_id: string;
+  meeting_id: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await fetch("/api/admin/timetable/restore-meeting", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Dərs geri qaytarılmadı" };
+  return { ok: true };
+}
+
 export async function adminTimetableUnplace(body: {
   education_group_id: string;
   course_id: string;
