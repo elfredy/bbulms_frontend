@@ -101,14 +101,21 @@ export async function getTeacherJournalQbCounts(courseId: string): Promise<{ ite
   return jsonOrNull(res);
 }
 
+/** Jurnalın açıldığı dərs növü konteksti (yarımqrup seminarı və s.): kollokvium/referat tələbə dairəsi buna görə təyin olunur. */
+function exerciseCtQs(courseTeacherIds?: string[] | null): string {
+  const ids = (courseTeacherIds ?? []).map((x) => String(x).trim()).filter(Boolean);
+  return ids.length ? `&course_teacher_ids=${encodeURIComponent(ids.join(","))}` : "";
+}
+
 export async function requestTeacherExerciseUnlock(
   courseId: string,
   courseExecisesId: string,
   type: string,
-  body: { message: string }
+  body: { message: string },
+  courseTeacherIds?: string[] | null,
 ): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercises/${encodeURIComponent(courseExecisesId)}/unlock-request?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercises/${encodeURIComponent(courseExecisesId)}/unlock-request?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     {
       method: "POST",
       credentials: "include",
@@ -216,8 +223,12 @@ export async function getTeacherJournalResultSimple(courseId: string): Promise<J
   return jsonOrNull(res);
 }
 
-export async function getTeacherCourseExercises(courseId: string, type: string): Promise<CourseExerciseListResponse | null> {
-  const res = await fetch(`/api/teacher/courses/${courseId}/course-exercises?type=${encodeURIComponent(type)}`, {
+export async function getTeacherCourseExercises(
+  courseId: string,
+  type: string,
+  courseTeacherIds?: string[] | null,
+): Promise<CourseExerciseListResponse | null> {
+  const res = await fetch(`/api/teacher/courses/${courseId}/course-exercises?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`, {
     credentials: "include",
     cache: "no-store",
   });
@@ -274,10 +285,11 @@ export async function deleteTeacherCourseExercise(
 
 export async function getTeacherCourseExerciseAllPoints(
   courseId: string,
-  type: string
+  type: string,
+  courseTeacherIds?: string[] | null,
 ): Promise<CourseExerciseAllPointsResponse | null> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercise-points?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercise-points?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     { credentials: "include", cache: "no-store" }
   );
   return jsonOrNull(res);
@@ -286,10 +298,11 @@ export async function getTeacherCourseExerciseAllPoints(
 export async function getTeacherCourseExercisePoints(
   courseId: string,
   type: string,
-  courseExecisesId: string
+  courseExecisesId: string,
+  courseTeacherIds?: string[] | null,
 ): Promise<CourseExercisePointsResponse | null> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/points?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/points?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     { credentials: "include", cache: "no-store" }
   );
   return jsonOrNull(res);
@@ -299,10 +312,11 @@ export async function upsertTeacherCourseExercisePoint(
   courseId: string,
   type: string,
   courseExecisesId: string,
-  body: CourseExercisePointUpsertRequest
+  body: CourseExercisePointUpsertRequest,
+  courseTeacherIds?: string[] | null,
 ): Promise<CourseExercisePointsResponse | null> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/points?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/points?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     {
       method: "POST",
       credentials: "include",
@@ -317,10 +331,11 @@ export async function upsertTeacherCourseExercisePointsBulk(
   courseId: string,
   type: string,
   courseExecisesId: string,
-  body: CourseExercisePointBulkUpsertRequest
+  body: CourseExercisePointBulkUpsertRequest,
+  courseTeacherIds?: string[] | null,
 ): Promise<CourseExercisePointsResponse | null> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/points/bulk?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/points/bulk?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     {
       method: "POST",
       credentials: "include",
@@ -334,11 +349,12 @@ export async function upsertTeacherCourseExercisePointsBulk(
 export async function confirmTeacherCourseExercise(
   courseId: string,
   type: string,
-  courseExecisesId: string
+  courseExecisesId: string,
+  courseTeacherIds?: string[] | null,
 ): Promise<{ ok: true; data: CourseExercisePointsResponse } | { ok: false; error: string }> {
   try {
     const res = await fetch(
-      `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/confirm?type=${encodeURIComponent(type)}`,
+      `/api/teacher/courses/${courseId}/course-exercises/${courseExecisesId}/confirm?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
       {
         method: "POST",
         credentials: "include",
@@ -644,6 +660,7 @@ export type TimetableMeetingItem = {
   has_marks: boolean;
   moved: boolean;
   moved_from_date: string | null;
+  retyped?: boolean;
 };
 
 export async function adminTimetableMeetings(opts: {
@@ -688,6 +705,122 @@ export async function adminTimetableRestoreMeeting(body: {
     body: JSON.stringify(body),
   });
   if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Dərs geri qaytarılmadı" };
+  return { ok: true };
+}
+
+export type TimetableSequenceItem = {
+  id: string;
+  meeting_date: string | null;
+  week_day: number | null;
+  clock_id: string | null;
+  start_time: string | null;
+  room_name: string | null;
+  lesson_type_id: string | null;
+  lesson_letter: string;
+  course_group_id: string | null;
+  half_group_az: string | null;
+  teacher_fullname: string | null;
+  confirmed: boolean;
+  has_marks: boolean;
+  moved: boolean;
+  moved_from_date: string | null;
+  retyped: boolean;
+  inserted: boolean;
+  original_lesson_type_id: string | null;
+  original_letter: string | null;
+};
+
+export type TimetableSequenceType = {
+  lesson_type_id: string;
+  letter: string;
+  name_az: string | null;
+  teacher_fullname: string | null;
+  has_teacher: boolean;
+  groups: { id: string; half_group_az: string | null; teacher_fullname: string | null }[];
+  planned_hours: number;
+  week_charge: number;
+};
+
+export type TimetableCourseSequence = {
+  course_id: string;
+  course_code: string | null;
+  subject_name_az: string | null;
+  types: TimetableSequenceType[];
+  items: TimetableSequenceItem[];
+};
+
+export async function adminTimetableCourseSequence(
+  courseId: string,
+): Promise<{ ok: true; data: TimetableCourseSequence } | { ok: false; error: string }> {
+  const q = new URLSearchParams({ course_id: courseId });
+  const res = await fetch(`/api/admin/timetable/course-sequence?${q.toString()}`, { credentials: "include", cache: "no-store" });
+  if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Dərs sıralaması yüklənmədi" };
+  return { ok: true, data: (await res.json()) as TimetableCourseSequence };
+}
+
+export async function adminTimetableInsertMeeting(body: {
+  education_group_id: string;
+  course_id: string;
+  lesson_type_id: string;
+  course_group_id?: string | null;
+  meeting_date: string;
+  clock_id: string;
+  room_id?: string | null;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await fetch("/api/admin/timetable/insert-meeting", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Dərs əlavə olunmadı" };
+  return { ok: true };
+}
+
+export type TimetableRetypeResult = { ok: true } | { ok: false; error: string; needsMarksConfirm?: boolean };
+
+export async function adminTimetableRetypeMeeting(body: {
+  education_group_id: string;
+  meeting_id: string;
+  lesson_type_id: string;
+  course_group_id?: string | null;
+  allow_marks?: boolean;
+}): Promise<TimetableRetypeResult> {
+  const res = await fetch("/api/admin/timetable/retype-meeting", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: (await readErrorDetail(res)) || "Dərs növü dəyişmədi",
+      needsMarksConfirm: res.status === 428 && !body.allow_marks,
+    };
+  }
+  return { ok: true };
+}
+
+export async function adminTimetableSwapMeetingTypes(body: {
+  education_group_id: string;
+  meeting_id: string;
+  other_meeting_id: string;
+  allow_marks?: boolean;
+}): Promise<TimetableRetypeResult> {
+  const res = await fetch("/api/admin/timetable/swap-meeting-types", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: (await readErrorDetail(res)) || "Dərs növləri dəyişmədi",
+      needsMarksConfirm: res.status === 428 && !body.allow_marks,
+    };
+  }
   return { ok: true };
 }
 

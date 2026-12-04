@@ -418,6 +418,20 @@
   min-width: 0;
 }
 
+@media print {
+  .sidebar,
+  .topbar,
+  .noticeOverlay {
+    display: none !important;
+  }
+
+  .shell {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+}
+
 .topbar {
   display: flex;
   align-items: center;

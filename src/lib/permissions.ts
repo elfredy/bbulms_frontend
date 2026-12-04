@@ -40,6 +40,7 @@ export const ADMIN_ROUTE_PERMS: { match: RegExp | string; perm: PermCode | PermC
   { match: /^courses/, perm: PERMS.EDU_TIMETABLE },
   { match: /^journal/, perm: [PERMS.EDU_JOURNAL, PERMS.EDU_JOURNAL_VIEW] },
   { match: /^exams/, perm: PERMS.EDU_EXAM },
+  { match: /^reports/, perm: PERMS.EDU_EXAM },
   { match: /^student-transcript/, perm: PERMS.EDU_TRANSCRIPT },
 ];
 

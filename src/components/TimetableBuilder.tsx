@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react
 
 import styles from "./TimetableBuilder.module.css";
 import { SearchableSelect } from "./SearchableSelect";
+import { TimetableLessonSequence } from "./TimetableLessonSequence";
 import { TimetableMeetingMover } from "./TimetableMeetingMover";
 import { fmtClockRange } from "@/lib/clock-time";
 import {
@@ -354,6 +355,17 @@ export function TimetableBuilder() {
     }
     return [...map.values()];
   }, [available]);
+
+  // Dərs sıralamasını düzəltmək üçün qrupun bütün fənn qrupları (yerləşdirilmiş və ya hələ yerləşdirilməmiş).
+  const sequenceCourses = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const x of [...assigned, ...available]) {
+      if (!map.has(x.course_id)) map.set(x.course_id, x.subject_name_az || x.course_id);
+    }
+    return [...map.entries()]
+      .map(([id, label]) => ({ id, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, "az"));
+  }, [assigned, available]);
 
   const rooms = lookups?.rooms ?? [];
 
@@ -1119,6 +1131,13 @@ export function TimetableBuilder() {
     <TimetableMeetingMover
       groupId={groupId}
       assigned={assigned}
+      clocks={clocks}
+      rooms={rooms}
+      onChanged={() => void loadBoard()}
+    />
+    <TimetableLessonSequence
+      groupId={groupId}
+      courses={sequenceCourses}
       clocks={clocks}
       rooms={rooms}
       onChanged={() => void loadBoard()}

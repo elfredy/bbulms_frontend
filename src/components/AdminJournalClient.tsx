@@ -46,6 +46,41 @@ type Exercise = {
   unlock_request?: string | null;
 };
 type ExerciseCell = { student_id: string; course_execises_id: string; value: string | null };
+type SummaryRow = {
+  student_id: string;
+  davamiyyet: number;
+  aktivlik: number;
+  collokvium: number;
+  serbestish: number;
+  imtahana_qederki_bal: number;
+  imtahan: number;
+  tekrar_imtahan: number;
+  yekun_bal: number;
+  yekun_bal_status: number;
+  exam_barred?: boolean;
+};
+type EvalView = "exam" | "referat" | "colloquium" | "journal" | "summary";
+
+const EVAL_VIEWS: { id: EvalView; label: string }[] = [
+  { id: "exam", label: "İmtahan" },
+  { id: "referat", label: "Referat" },
+  { id: "colloquium", label: "Kollokvium" },
+  { id: "journal", label: "Jurnal" },
+  { id: "summary", label: "Ümumi" },
+];
+
+const EMPTY_SUMMARY: SummaryRow = {
+  student_id: "",
+  davamiyyet: 0,
+  aktivlik: 0,
+  collokvium: 0,
+  serbestish: 0,
+  imtahana_qederki_bal: 0,
+  imtahan: 0,
+  tekrar_imtahan: 0,
+  yekun_bal: 0,
+  yekun_bal_status: 0,
+};
 type Grid = {
   course: {
     id: string;
@@ -90,6 +125,21 @@ function isEditableAttendanceDisplay(raw: string | null | undefined): boolean {
   if (!v) return true;
   const s = v.toLowerCase().replace(/\s+/g, "");
   return ATTENDANCE_CODES.has(s) || ATTENDANCE_CODES.has(v.toLowerCase());
+}
+
+function fmtFixed2(n: number): string {
+  return (Number.isFinite(n) ? n : 0).toFixed(2);
+}
+
+function fmtTrim(n: number): string {
+  if (!Number.isFinite(n)) return "0";
+  const rounded = Math.round(n * 100) / 100;
+  if (Math.abs(rounded - Math.round(rounded)) < 1e-9) return String(Math.round(rounded));
+  return rounded.toFixed(2).replace(/0$/, "").replace(/\.0$/, "");
+}
+
+function fmtInt(n: number): string {
+  return String(Math.round(Number.isFinite(n) ? n : 0));
 }
 
 function parseNum(v: string | null | undefined): number | null {
@@ -195,6 +245,8 @@ export function AdminJournalClient({
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [halfFilter, setHalfFilter] = useState("");
+  const [evalView, setEvalView] = useState<EvalView>("journal");
+  const [summary, setSummary] = useState<SummaryRow[] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -280,23 +332,37 @@ export function AdminJournalClient({
   const loadGrid = useCallback(async (id: string, meetingId?: string) => {
     if (!id) {
       setGrid(null);
+      setSummary(null);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/journal/courses/${encodeURIComponent(id)}`, {
-        credentials: "include",
-        cache: "no-store",
-      });
+      const [res, sumRes] = await Promise.all([
+        fetch(`/api/admin/journal/courses/${encodeURIComponent(id)}`, {
+          credentials: "include",
+          cache: "no-store",
+        }),
+        fetch(`/api/admin/journal/courses/${encodeURIComponent(id)}/summary`, {
+          credentials: "include",
+          cache: "no-store",
+        }),
+      ]);
       if (!res.ok) {
         setGrid(null);
+        setSummary(null);
         setError("Jurnal yüklənmədi");
         return;
       }
       const data = (await res.json()) as Grid;
       setGrid(data);
       setWindowStart(windowStartForMeeting(data.meetings ?? [], meetingId));
+      if (sumRes.ok) {
+        const sum = (await sumRes.json()) as { results?: SummaryRow[] };
+        setSummary(Array.isArray(sum.results) ? sum.results : []);
+      } else {
+        setSummary(null);
+      }
     } finally {
       setBusy(false);
     }
@@ -385,6 +451,18 @@ export function AdminJournalClient({
       return { ...ex, label: `${ex.type === "colloquium" ? "Kollokvium" : "Referat"} ${counters[ex.type]}` };
     });
   }, [grid]);
+
+  const shownExercises = useMemo(() => {
+    if (evalView === "colloquium") return exerciseColumns.filter((ex) => ex.type === "colloquium");
+    if (evalView === "referat") return exerciseColumns.filter((ex) => ex.type === "referat");
+    return [];
+  }, [evalView, exerciseColumns]);
+
+  const summaryByStudent = useMemo(() => {
+    const m = new Map<string, SummaryRow>();
+    for (const row of summary ?? []) m.set(row.student_id, row);
+    return m;
+  }, [summary]);
 
   const exerciseValueMap = useMemo(() => {
     const m = new Map<string, string>();
@@ -594,6 +672,40 @@ export function AdminJournalClient({
     }
   }
 
+  async function exportSummaryPdf() {
+    if (!courseId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      if (halfFilter) params.set("half_group", halfFilter);
+      const qs = params.toString();
+      const res = await fetch(
+        `/api/admin/journal/courses/${encodeURIComponent(courseId)}/summary.pdf${qs ? `?${qs}` : ""}`,
+        { credentials: "include", cache: "no-store" },
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(typeof data?.detail === "string" ? data.detail : "PDF alınmadı");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const name = (grid?.course?.subject_name_az || grid?.course?.code || "umumi").replace(/\s+/g, "_");
+      a.href = url;
+      a.download = `umumi_jurnal_${name}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("PDF alınmadı");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function activateJournal() {
     if (!courseId) return;
     if (!window.confirm("Jurnalı aktivləşdirmək istəyirsiniz?")) return;
@@ -650,35 +762,124 @@ export function AdminJournalClient({
       <section className={styles.gridCard}>
         {error ? <p className={styles.error} style={{ padding: "12px 14px 0" }}>{error}</p> : null}
         {!courseId ? (
-          <p className={styles.empty}>Davamiyyətə baxmaq üçün sağdan fənn qrupunu seçin.</p>
+          <p className={styles.empty}>Qiymətləndirməyə baxmaq üçün sağdan fənn qrupunu seçin.</p>
         ) : !grid || busy && !grid.students.length ? (
           <p className={styles.empty}>{busy ? "Yüklənir…" : "Jurnal tapılmadı."}</p>
+        ) : evalView === "summary" || evalView === "exam" ? (
+          <div className={styles.tableWrap}>
+            {evalView === "summary" ? (
+              <button
+                type="button"
+                className={styles.exportPdf}
+                disabled={!courseId || busy || summary == null}
+                onClick={() => void exportSummaryPdf()}
+              >
+                PDF
+              </button>
+            ) : null}
+            {summary == null ? (
+              <p className={styles.empty}>Ümumi ballar yüklənmədi.</p>
+            ) : (
+              <table className={`${styles.table} ${styles.summaryTable}`}>
+                <thead>
+                  <tr>
+                    <th className={`${styles.th} ${styles.nameCol}`}>Tələbə</th>
+                    {evalView === "summary" ? (
+                      <>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Davamiyyət</th>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Dərs aktivliyi</th>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Kollokvium</th>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Sərbəst iş</th>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>İmtahana qədər bal</th>
+                      </>
+                    ) : null}
+                    <th className={`${styles.th} ${styles.scoreCol}`}>İmtahan</th>
+                    <th className={`${styles.th} ${styles.scoreCol}`}>Təkrar imtahan</th>
+                    {evalView === "summary" ? (
+                      <>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Yekun bal</th>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Yekun bal status</th>
+                      </>
+                    ) : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleStudents.length === 0 ? (
+                    <tr>
+                      <td className={`${styles.td} ${styles.nameCol}`} colSpan={evalView === "summary" ? 10 : 3}>
+                        Bu fənn qrupunda{halfFilter ? " bu yarımqrup üçün" : ""} tələbə yoxdur.
+                      </td>
+                    </tr>
+                  ) : (
+                    visibleStudents.map((s, idx) => {
+                      const r = summaryByStudent.get(s.student_id) ?? EMPTY_SUMMARY;
+                      return (
+                        <tr key={s.student_id} className={styles.row}>
+                          <td className={`${styles.td} ${styles.nameCol}`}>
+                            {idx + 1}. {s.person_fullname}
+                            {s.half_group_az ? <span className={styles.halfTag}>{s.half_group_az}</span> : null}
+                          </td>
+                          {evalView === "summary" ? (
+                            <>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtFixed2(r.davamiyyet)}</td>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtFixed2(r.aktivlik)}</td>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtTrim(r.collokvium)}</td>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtTrim(r.serbestish)}</td>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.imtahana_qederki_bal)}</td>
+                            </>
+                          ) : null}
+                          <td className={`${styles.td} ${styles.scoreCol}`}>
+                            {r.exam_barred ? (
+                              <span className={styles.barred}>buraxılmır (qaib)</span>
+                            ) : (
+                              fmtInt(r.imtahan)
+                            )}
+                          </td>
+                          <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.tekrar_imtahan)}</td>
+                          {evalView === "summary" ? (
+                            <>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.yekun_bal)}</td>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.yekun_bal_status)}</td>
+                            </>
+                          ) : null}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
         ) : (
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th className={`${styles.th} ${styles.nameCol}`}>
-                    <div className={styles.pager}>
-                      <button
-                        type="button"
-                        className={styles.pagerBtn}
-                        onClick={() => setWindowStart((s) => Math.max(0, s - WINDOW_SIZE))}
-                        disabled={windowStart <= 0}
-                      >
-                        Geri
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.pagerBtn}
-                        onClick={() => setWindowStart((s) => Math.min(maxStart, s + WINDOW_SIZE))}
-                        disabled={windowStart >= maxStart}
-                      >
-                        İrəli
-                      </button>
-                    </div>
+                    {evalView === "journal" ? (
+                      <div className={styles.pager}>
+                        <button
+                          type="button"
+                          className={styles.pagerBtn}
+                          onClick={() => setWindowStart((s) => Math.max(0, s - WINDOW_SIZE))}
+                          disabled={windowStart <= 0}
+                        >
+                          Geri
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.pagerBtn}
+                          onClick={() => setWindowStart((s) => Math.min(maxStart, s + WINDOW_SIZE))}
+                          disabled={windowStart >= maxStart}
+                        >
+                          İrəli
+                        </button>
+                      </div>
+                    ) : (
+                      "Tələbə"
+                    )}
                   </th>
-                  {windowMeetings.map((m) => {
+                  {evalView === "journal" ? windowMeetings.map((m) => {
                     const lt = lessonTypeShort(m);
                     const confirmed = Boolean(m.confirmed) || String(m.point_status ?? "") === STATUS_CONFIRMED;
                     const request = String(m.unlock_request ?? "").trim();
@@ -724,8 +925,13 @@ export function AdminJournalClient({
                         ) : null}
                       </th>
                     );
-                  })}
-                  {exerciseColumns.map((ex) => {
+                  }) : null}
+                  {shownExercises.length === 0 && evalView !== "journal" ? (
+                    <th className={styles.th}>
+                      {evalView === "colloquium" ? "Kollokvium tarixi yoxdur" : "Referat tarixi yoxdur"}
+                    </th>
+                  ) : null}
+                  {shownExercises.map((ex) => {
                     const request = String(ex.unlock_request ?? "").trim();
                     return (
                       <th
@@ -753,13 +959,18 @@ export function AdminJournalClient({
                       </th>
                     );
                   })}
-                  <th className={`${styles.th} ${styles.qbCol}`}>q.b</th>
+                  {evalView === "journal" ? <th className={`${styles.th} ${styles.qbCol}`}>q.b</th> : null}
                 </tr>
               </thead>
               <tbody>
                 {visibleStudents.length === 0 ? (
                   <tr>
-                    <td className={`${styles.td} ${styles.nameCol}`} colSpan={windowMeetings.length + exerciseColumns.length + 2}>
+                    <td
+                      className={`${styles.td} ${styles.nameCol}`}
+                      colSpan={
+                        (evalView === "journal" ? windowMeetings.length + 1 : Math.max(shownExercises.length, 1)) + 1
+                      }
+                    >
                       Bu fənn qrupunda{halfFilter ? " bu yarımqrup üçün" : ""} tələbə yoxdur.
                     </td>
                   </tr>
@@ -770,7 +981,8 @@ export function AdminJournalClient({
                         {idx + 1}. {s.person_fullname}
                         {s.half_group_az ? <span className={styles.halfTag}>{s.half_group_az}</span> : null}
                       </td>
-                      {windowMeetings.map((m) => {
+                      {evalView === "journal"
+                        ? windowMeetings.map((m) => {
                         const value = displayValue(s.student_id, m.course_meeting_id);
                         // ü/qb yalnız canUzQb olanlar dəyişə bilər; yazılmış ü/qb digərlərində yalnız oxunur.
                         const editable = canEditAttendance && isEditableAttendanceDisplay(value) && (canUzQb || !isUzQb(value));
@@ -799,8 +1011,12 @@ export function AdminJournalClient({
                             )}
                           </td>
                         );
-                      })}
-                      {exerciseColumns.map((ex) => {
+                      })
+                        : null}
+                      {shownExercises.length === 0 && evalView !== "journal" ? (
+                        <td className={`${styles.td} ${styles.cellEmpty}`}>—</td>
+                      ) : null}
+                      {shownExercises.map((ex) => {
                         const value = exerciseValueMap.get(`${ex.course_execises_id}:${s.student_id}`) ?? "";
                         return (
                           <td key={ex.course_execises_id} className={`${styles.td} ${styles.exCol}`}>
@@ -808,9 +1024,11 @@ export function AdminJournalClient({
                           </td>
                         );
                       })}
-                      <td className={`${styles.td} ${styles.qbCol} ${s.qb_count > 0 ? styles.qbAlert : styles.qbZero}`}>
-                        {s.qb_count}
-                      </td>
+                      {evalView === "journal" ? (
+                        <td className={`${styles.td} ${styles.qbCol} ${s.qb_count > 0 ? styles.qbAlert : styles.qbZero}`}>
+                          {s.qb_count}
+                        </td>
+                      ) : null}
                     </tr>
                   ))
                 )}
@@ -919,6 +1137,20 @@ export function AdminJournalClient({
         ) : (
           <p className={styles.meta}>{courses.length} fənn qrupu</p>
         )}
+        <label className={styles.field}>
+          <span className={styles.label}>Qiymətləndirmə</span>
+          <select
+            className={styles.select}
+            value={evalView}
+            onChange={(e) => setEvalView(e.target.value as EvalView)}
+          >
+            {EVAL_VIEWS.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </label>
         {canManage ? (
           <>
         <button type="button" className={styles.activate} onClick={() => void activateJournal()} disabled={!courseId || busy}>

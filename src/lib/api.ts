@@ -1267,12 +1267,21 @@ export async function getTeacherJournalCloseStatus(courseTeacherId: string): Pro
   return res.json();
 }
 
-export async function getTeacherCourseExercises(courseId: string, type: string): Promise<CourseExerciseListResponse | null> {
+function exerciseCtQs(courseTeacherIds?: string[] | null): string {
+  const ids = (courseTeacherIds ?? []).map((x) => String(x).trim()).filter(Boolean);
+  return ids.length ? `&course_teacher_ids=${encodeURIComponent(ids.join(","))}` : "";
+}
+
+export async function getTeacherCourseExercises(
+  courseId: string,
+  type: string,
+  courseTeacherIds?: string[] | null,
+): Promise<CourseExerciseListResponse | null> {
   const cookieStore = await cookies();
   const header = cookieStore.toString();
   if (!header) return null;
   const origin = serverApiBase();
-  const res = await fetch(`${origin}/api/teacher/courses/${courseId}/course-exercises?type=${encodeURIComponent(type)}`, {
+  const res = await fetch(`${origin}/api/teacher/courses/${courseId}/course-exercises?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`, {
     headers: { cookie: header },
     cache: "no-store",
   });
@@ -1284,13 +1293,14 @@ export async function getTeacherCourseExercises(courseId: string, type: string):
 export async function getTeacherCourseExerciseAllPoints(
   courseId: string,
   type: string,
+  courseTeacherIds?: string[] | null,
 ): Promise<CourseExerciseAllPointsResponse | null> {
   const cookieStore = await cookies();
   const header = cookieStore.toString();
   if (!header) return null;
   const origin = serverApiBase();
   const res = await fetch(
-    `${origin}/api/teacher/courses/${courseId}/course-exercise-points?type=${encodeURIComponent(type)}`,
+    `${origin}/api/teacher/courses/${courseId}/course-exercise-points?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     { headers: { cookie: header }, cache: "no-store" },
   );
   if (res.status === 403) return null;

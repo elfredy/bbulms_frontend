@@ -23,7 +23,9 @@ export default async function AdminJournalPage({ params, searchParams }: Props) 
       <header className={styles.headerCard}>
         <div>
           <h1 className={styles.title}>Jurnal admin</h1>
-          <p className={styles.meta}>Fənn qrupuna görə tələbə davamiyyəti. q.b sayı sətrin sonunda avtomatik hesablanır.</p>
+          <p className={styles.meta}>
+            Fənn qrupunu seçin, sonra qiymətləndirməni göstərin: jurnal, kollokvium, referat, imtahan və ya ümumi ballar.
+          </p>
         </div>
       </header>
       <div className={styles.content}>

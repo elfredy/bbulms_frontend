@@ -449,6 +449,7 @@ function buildMeetingColumns(meetings: CourseMeetingItem[], semesterStart: strin
 export function JournalClient({
   locale,
   courseTeacherId,
+  courseTeacherIds,
   courseId,
   educationGroupName,
   halfGroupName,
@@ -466,6 +467,8 @@ export function JournalClient({
 }: {
   locale: string;
   courseTeacherId: string;
+  /** Jurnalın açıldığı dərs növü(ləri): kollokvium/referat tələbə dairəsi buna görə təyin olunur. */
+  courseTeacherIds?: string[];
   courseId: string;
   educationGroupName?: string | null;
   halfGroupName?: string | null;
@@ -739,7 +742,7 @@ export function JournalClient({
         const cells = Array.from(uniq.values());
         if (!cells.length) continue;
         setSavingHint("Yadda saxlanılır…");
-        const res = await upsertTeacherCourseExercisePointsBulk(courseId, exType, exerciseId, { cells });
+        const res = await upsertTeacherCourseExercisePointsBulk(courseId, exType, exerciseId, { cells }, courseTeacherIds);
         if (!res) {
           setErr("Yadda saxlanmadı (tarix bağlı və ya təsdiqlənmiş ola bilər)");
           exerciseSaveQueueRef.current[qk] = { type: exType, cells: [...cells, ...(exerciseSaveQueueRef.current[qk]?.cells ?? [])] };
@@ -1083,8 +1086,8 @@ export function JournalClient({
       let allPts;
       try {
         [list, allPts] = await Promise.all([
-          getTeacherCourseExercises(courseId, type),
-          getTeacherCourseExerciseAllPoints(courseId, type),
+          getTeacherCourseExercises(courseId, type, courseTeacherIds),
+          getTeacherCourseExerciseAllPoints(courseId, type, courseTeacherIds),
         ]);
       } catch {
         if (exerciseLoadGen.current[type] !== gen) return;
@@ -1682,7 +1685,7 @@ export function JournalClient({
     }
     setErr(null);
     startTransition(async () => {
-      const res = await requestTeacherExerciseUnlock(courseId, exerciseId, exType, { message });
+      const res = await requestTeacherExerciseUnlock(courseId, exerciseId, exType, { message }, courseTeacherIds);
       if (!res.ok) {
         setErr(res.error);
         return;
@@ -1731,13 +1734,13 @@ export function JournalClient({
           pendingCells.push({ student_id: studentId, value: v || null });
         }
         if (pendingCells.length) {
-          const res = await upsertTeacherCourseExercisePointsBulk(courseId, exType, exerciseId, { cells: pendingCells });
+          const res = await upsertTeacherCourseExercisePointsBulk(courseId, exType, exerciseId, { cells: pendingCells }, courseTeacherIds);
           if (!res) {
             setErr("Yadda saxlanmadı (tarix bağlı və ya təsdiqlənmiş ola bilər)");
             return;
           }
         }
-        const confirmed = await confirmTeacherCourseExercise(courseId, exType, exerciseId);
+        const confirmed = await confirmTeacherCourseExercise(courseId, exType, exerciseId, courseTeacherIds);
         if (!confirmed.ok) {
           setErr(confirmed.error);
           return;

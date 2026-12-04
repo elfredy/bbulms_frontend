@@ -113,10 +113,10 @@ export default async function JournalPage({ params, searchParams }: Props) {
     getTeacherCourseEvaluations(courseId),
     getTeacherCourses(),
     getTeacherJournalMeetings(courseId, meetingIds),
-    getTeacherCourseExercises(courseId, "colloquium"),
-    getTeacherCourseExerciseAllPoints(courseId, "colloquium"),
-    getTeacherCourseExercises(courseId, "referat"),
-    getTeacherCourseExerciseAllPoints(courseId, "referat"),
+    getTeacherCourseExercises(courseId, "colloquium", ctIds),
+    getTeacherCourseExerciseAllPoints(courseId, "colloquium", ctIds),
+    getTeacherCourseExercises(courseId, "referat", ctIds),
+    getTeacherCourseExerciseAllPoints(courseId, "referat", ctIds),
     getTeacherJournalCloseStatus(ctId),
   ]);
   if (!roster || !evals) {
@@ -136,6 +136,7 @@ export default async function JournalPage({ params, searchParams }: Props) {
     <JournalClient
       locale={locale}
       courseTeacherId={ctId}
+      courseTeacherIds={ctIds}
       courseId={courseId}
       educationGroupName={educationGroupName}
       halfGroupName={halfGroupName}

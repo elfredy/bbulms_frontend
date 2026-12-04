@@ -49,6 +49,12 @@ export default async function AdminHomePage({ params }: Props) {
         { href: `/${locale}/dashboard/admin/student-transcript`, label: "Tələbə transkripti", perm: PERMS.EDU_TRANSCRIPT },
       ],
     },
+    {
+      title: "Hesabatlılıq",
+      items: [
+        { href: `/${locale}/dashboard/admin/reports`, label: "İmtahan vərəqi", perm: PERMS.EDU_EXAM },
+      ],
+    },
   ]
     .map((group) => ({
       ...group,
