@@ -13,7 +13,7 @@ export default async function RequestsPage({ params }: Props) {
   const me = await getMe();
   if (!me) redirect(`/${locale}/login`);
 
-  const isStudent = me.user_type === "STUDENT" && me.student_id != null;
+  const isStudent = (me.user_type === "STUDENT" || me.user_type === "MAGISTR") && me.student_id != null;
   const isTeacher = me.teacher_id != null;
 
   if (!isStudent && !isTeacher) redirect(`/${locale}/dashboard`);

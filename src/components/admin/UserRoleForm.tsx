@@ -8,6 +8,7 @@ import { AdminFormFrame, Field, FieldGroup, FormHint, SearchSelect, SelectInput,
 
 const ROLE_OPTIONS = [
   { id: "STUDENT", label: "Tələbə" },
+  { id: "MAGISTR", label: "Magistr" },
   { id: "TEACHER", label: "Müəllim" },
   { id: "OWNER", label: "Kafedra müdiri" },
   { id: "TYUTOR", label: "Tyutor" },
@@ -38,6 +39,11 @@ export function UserRoleForm({
   const [positionId, setPositionId] = useState(initial.position_id ?? "");
   const [contractTypeId, setContractTypeId] = useState(initial.contract_type_id ?? "");
   const [inActionId, setInActionId] = useState(initial.in_action_id ?? "");
+  const [magistrGroupId, setMagistrGroupId] = useState(initial.magistr_group_id ?? "");
+  const [magistrOrderId, setMagistrOrderId] = useState("");
+  const [magistrEduTypeId, setMagistrEduTypeId] = useState("");
+  const [magistrPaymentId, setMagistrPaymentId] = useState("");
+  const [magistrLangId, setMagistrLangId] = useState("");
   const roleOptions =
     currentType && !ROLE_OPTIONS.some((o) => o.id === currentType)
       ? [{ id: currentType, label: initial.user_type_label || currentType }, ...ROLE_OPTIONS]
@@ -45,6 +51,8 @@ export function UserRoleForm({
 
   const needsDepartment = STAFF_ROLES.has(userType);
   const creatingTeacher = needsDepartment && !initial.teacher_id;
+  const isMagistr = userType === "MAGISTR";
+  const creatingMagistr = isMagistr && !initial.magistr_student_id;
   const departmentOptions = useMemo(
     () =>
       lookups.departments.map((d) => ({
@@ -52,6 +60,28 @@ export function UserRoleForm({
         label: [d.faculty_name_az, d.name_az].filter(Boolean).join(" / ") || d.id,
       })),
     [lookups.departments],
+  );
+  const magistrGroupOptions = useMemo(
+    () =>
+      lookups.groups
+        .filter(
+          (g) =>
+            g.education_level_id === "110000069" ||
+            (g.education_level_name_az ?? "").toLowerCase().includes("magistr"),
+        )
+        .map((g) => ({
+          id: g.id,
+          label: [g.name || g.id, g.education_year_name, g.specialty_name_az].filter(Boolean).join(" · "),
+        })),
+    [lookups.groups],
+  );
+  const orderOptions = useMemo(
+    () =>
+      lookups.orders.map((o) => ({
+        id: o.id,
+        label: [o.serial || o.id, o.order_date, o.type_name_az].filter(Boolean).join(" · "),
+      })),
+    [lookups.orders],
   );
 
   async function removeRole(role: string) {
@@ -80,6 +110,10 @@ export function UserRoleForm({
           window.alert("Müəllim, kafedra müdiri, tyutor və ya laborant üçün kafedra seçilməlidir.");
           return;
         }
+        if (creatingMagistr && !magistrGroupId) {
+          window.alert("Magistr tələbəsi yaratmaq üçün magistr qrupu seçilməlidir.");
+          return;
+        }
         await save(`/api/admin/user-roles/${initial.person_id}`, "PUT", {
           user_type: userType,
           add_role: true,
@@ -88,6 +122,11 @@ export function UserRoleForm({
           position_id: creatingTeacher ? positionId || null : null,
           contract_type_id: creatingTeacher ? contractTypeId || null : null,
           in_action_id: creatingTeacher ? inActionId || null : null,
+          education_group_id: isMagistr ? magistrGroupId || null : null,
+          in_order_id: creatingMagistr ? magistrOrderId || null : null,
+          education_type_id: creatingMagistr ? magistrEduTypeId || null : null,
+          education_payment_type_id: creatingMagistr ? magistrPaymentId || null : null,
+          education_lang_id: creatingMagistr ? magistrLangId || null : null,
         });
       }}
     >
@@ -129,7 +168,33 @@ export function UserRoleForm({
             <SearchSelect value={departmentId} onChange={setDepartmentId} options={departmentOptions} placeholder="Kafedra seçin" />
           </Field>
         ) : null}
+        {isMagistr ? (
+          <Field label="Magistr qrupu" required={creatingMagistr} span2>
+            <SearchSelect
+              value={magistrGroupId}
+              onChange={setMagistrGroupId}
+              options={magistrGroupOptions}
+              placeholder="Magistratura qrupu seçin"
+            />
+          </Field>
+        ) : null}
       </FieldGroup>
+      {creatingMagistr ? (
+        <FieldGroup title="Yeni magistr tələbə qeydi">
+          <Field label="Qəbul əmri" span2>
+            <SearchSelect value={magistrOrderId} onChange={setMagistrOrderId} options={orderOptions} placeholder="Əmr seçin (istəyə bağlı)" />
+          </Field>
+          <Field label="Təhsil forması">
+            <SelectInput value={magistrEduTypeId} onChange={setMagistrEduTypeId} options={lookups.education_types.map(opt)} />
+          </Field>
+          <Field label="Ödəniş növü">
+            <SelectInput value={magistrPaymentId} onChange={setMagistrPaymentId} options={lookups.payment_types.map(opt)} />
+          </Field>
+          <Field label="Tədris dili">
+            <SelectInput value={magistrLangId} onChange={setMagistrLangId} options={lookups.education_langs.map(opt)} />
+          </Field>
+        </FieldGroup>
+      ) : null}
       {creatingTeacher ? (
         <FieldGroup title="Yeni müəllim qeydi">
           <Field label="Ştat növü">
@@ -148,6 +213,14 @@ export function UserRoleForm({
       ) : null}
       {creatingTeacher ? (
         <FormHint>Köhnə tələbə müəllim, tyutor və ya laborant olanda pedaqoji qeyd avtomatik yaradılır. Mövcud tələbə qeydi silinmir.</FormHint>
+      ) : null}
+      {creatingMagistr ? (
+        <FormHint>Şəxs üçün yeni magistr tələbə qeydi yaradılacaq və seçilən magistr qrupuna bağlanacaq. Köhnə bakalavr qeydi silinmir.</FormHint>
+      ) : null}
+      {isMagistr && initial.magistr_student_id ? (
+        <FormHint>
+          Mövcud magistr qeydi saxlanılır{initial.magistr_group_name ? ` (${initial.magistr_group_name})` : ""}. İstəsəniz magistr qrupunu yeniləyə bilərsiniz.
+        </FormHint>
       ) : null}
       {needsDepartment && initial.teacher_id ? (
         <FormHint>Mövcud müəllim qeydi saxlanılır. Yeni rol əlavə olunur, köhnə rollar qalır. Girişdə profil seçmək olar.</FormHint>

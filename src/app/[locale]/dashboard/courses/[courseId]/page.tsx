@@ -12,7 +12,7 @@ export default async function StudentCoursePage({ params }: Props) {
   const me = await getMe();
   if (!me) redirect(`/${locale}/login`);
   if (me.must_change_password) redirect(`/${locale}/dashboard/change-password`);
-  if (me.user_type !== "STUDENT" || me.student_id == null) redirect(`/${locale}/dashboard`);
+  if ((me.user_type !== "STUDENT" && me.user_type !== "MAGISTR") || me.student_id == null) redirect(`/${locale}/dashboard`);
 
   const data = await getStudentCourseDetail(courseId);
 

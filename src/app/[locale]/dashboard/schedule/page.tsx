@@ -11,7 +11,7 @@ export default async function StudentSchedulePage({ params }: Props) {
   const { locale } = await params;
   const me = await getMe();
   if (!me) redirect(`/${locale}/login`);
-  const isStudent = me.user_type === "STUDENT" && me.student_id != null;
+  const isStudent = (me.user_type === "STUDENT" || me.user_type === "MAGISTR") && me.student_id != null;
   if (!isStudent) redirect(`/${locale}/dashboard`);
 
   const data = await getStudentSchedule();

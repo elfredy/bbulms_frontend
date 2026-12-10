@@ -16,7 +16,14 @@ export type InstitutionLookups = {
   in_actions: DictItem[];
   departments: { id: string; name_az?: string | null; faculty_name_az?: string | null }[];
   organizations: { id: string; name_az?: string | null; faculty_name_az?: string | null }[];
-  groups: { id: string; name?: string | null; education_year_name?: string | null; specialty_name_az?: string | null }[];
+  groups: {
+    id: string;
+    name?: string | null;
+    education_year_name?: string | null;
+    specialty_name_az?: string | null;
+    education_level_id?: string | null;
+    education_level_name_az?: string | null;
+  }[];
   orders: { id: string; serial?: string | null; order_date?: string | null; type_name_az?: string | null }[];
   education_years: { id: string; name?: string | null }[];
   tutors: { id: string; name?: string | null }[];
@@ -78,6 +85,9 @@ export type UserRoleDetail = {
   department_name_az: string | null;
   faculty_name_az: string | null;
   student_id: string | null;
+  magistr_student_id?: string | null;
+  magistr_group_id?: string | null;
+  magistr_group_name?: string | null;
   teacher_id: string | null;
   staff_type_id?: string | null;
   position_id?: string | null;

@@ -18,7 +18,7 @@ export default async function DashboardPage({ params }: Props) {
   if (user.must_change_password) redirect(`/${locale}/dashboard/change-password`);
 
   const isTeacher = (user.user_type === "TEACHER" || user.user_type === "LABORANT" || user.user_type === "OWNER" || user.user_type === "TYUTOR") && user.teacher_id != null;
-  const isStudent = user.user_type === "STUDENT" && user.student_id != null;
+  const isStudent = (user.user_type === "STUDENT" || user.user_type === "MAGISTR") && user.student_id != null;
   const isDepartmentUser = Boolean(user.is_department_user);
   const isTutor = user.user_type === "TYUTOR";
   const isOffice =

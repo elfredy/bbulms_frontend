@@ -20,7 +20,7 @@ export default async function DashboardLayout({ children, params }: Props) {
   }
 
   const role = (me.user_type || "").toUpperCase();
-  const isStudent = role === "STUDENT" && me.student_id;
+  const isStudent = (role === "STUDENT" || role === "MAGISTR") && me.student_id;
   const isTutor = role === "TYUTOR";
   const isDepartment = Boolean(me.is_department_user) && (role === "OWNER" || role === "TYUTOR");
   const forcePassword = Boolean(me.must_change_password);
