@@ -16,6 +16,7 @@ type CourseOpt = {
   subject_name_az: string | null;
   specialty_name_az: string | null;
   status_name_az: string | null;
+  journal_closed?: boolean;
 };
 type Meeting = {
   course_meeting_id: string;
@@ -88,6 +89,7 @@ type Grid = {
     subject_name_az: string | null;
     status_name_az: string | null;
     journal_activated?: boolean;
+    journal_closed?: boolean;
   };
   students: Student[];
   meetings: Meeting[];
@@ -192,7 +194,8 @@ function fmtDot(iso: string | null | undefined): string {
 }
 
 function courseLabel(c: CourseOpt): string {
-  return [c.code, c.subject_name_az].filter(Boolean).join(" — ") || c.id;
+  const base = [c.code, c.subject_name_az].filter(Boolean).join(" — ") || c.id;
+  return c.journal_closed ? `${base} (bağlı)` : base;
 }
 
 function windowStartForMeeting(meetings: { course_meeting_id: string }[], meetingId: string | undefined): number {
@@ -385,7 +388,11 @@ export function AdminJournalClient({
   }, [courseId, focusMeetingId, loadGrid]);
 
   const courseOptions = useMemo(() => {
-    const list = [...courses];
+    const list = courses.map((c) =>
+      courseId && grid?.course?.id === courseId && c.id === courseId
+        ? { ...c, journal_closed: Boolean(grid.course.journal_closed) }
+        : c,
+    );
     if (courseId && grid?.course?.id === courseId && !list.some((c) => c.id === courseId)) {
       list.unshift({
         id: courseId,
@@ -393,6 +400,7 @@ export function AdminJournalClient({
         subject_name_az: grid.course.subject_name_az,
         specialty_name_az: null,
         status_name_az: grid.course.status_name_az,
+        journal_closed: Boolean(grid.course.journal_closed),
       });
     }
     return list;
@@ -1129,11 +1137,23 @@ export function AdminJournalClient({
           </label>
         ) : null}
         {grid?.course ? (
-          <p className={styles.meta}>
-            {grid.course.subject_name_az || grid.course.code || courseId}
-            {grid.course.status_name_az ? ` · ${grid.course.status_name_az}` : ""}
-            {` · ${visibleStudents.length} tələbə · ${grid.meetings.length} dərs`}
-          </p>
+          <>
+            <p className={styles.meta}>
+              {grid.course.subject_name_az || grid.course.code || courseId}
+              {grid.course.status_name_az ? ` · ${grid.course.status_name_az}` : ""}
+              {` · ${visibleStudents.length} tələbə · ${grid.meetings.length} dərs`}
+            </p>
+            <span
+              className={grid.course.journal_closed ? styles.journalClosedBadge : styles.journalOpenBadge}
+              title={
+                grid.course.journal_closed
+                  ? "Müəllim jurnalı bağlayıb — ballar transkriptə yazılıb"
+                  : "Jurnal açıqdır — müəllim hələ bağlamaayıb"
+              }
+            >
+              {grid.course.journal_closed ? "Jurnal bağlıdır" : "Jurnal açıqdır"}
+            </span>
+          </>
         ) : (
           <p className={styles.meta}>{courses.length} fənn qrupu</p>
         )}
@@ -1200,9 +1220,14 @@ export function AdminJournalClient({
           type="button"
           className={styles.liftAll}
           style={{ background: "#0f766e" }}
-          disabled={!courseId || busy}
+          disabled={!courseId || busy || !grid?.course?.journal_closed}
+          title={
+            grid?.course?.journal_closed
+              ? "Bağlı jurnalı yenidən açır"
+              : "Jurnal artıq açıqdır"
+          }
           onClick={() => {
-            if (!courseId) return;
+            if (!courseId || !grid?.course?.journal_closed) return;
             if (!window.confirm("Bu fənn qrupunun jurnalını yenidən açmaq istəyirsiniz?")) return;
             setBusy(true);
             setError(null);
@@ -1218,6 +1243,10 @@ export function AdminJournalClient({
                   return;
                 }
                 setOkMsg("Jurnal yenidən açıldı.");
+                setCourses((prev) =>
+                  prev.map((c) => (c.id === courseId ? { ...c, journal_closed: false } : c)),
+                );
+                await loadGrid(courseId, focusMeetingId || undefined);
               })
               .finally(() => setBusy(false));
           }}

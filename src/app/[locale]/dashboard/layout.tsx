@@ -43,6 +43,12 @@ export default async function DashboardLayout({ children, params }: Props) {
     { href: `/${locale}/dashboard/admin/courses`, label: "Cari semestrin dərs cədvəli", section: "Təhsil proqramları", perm: PERMS.EDU_TIMETABLE },
     { href: `/${locale}/dashboard/admin/journal`, label: "Jurnal admin", section: "Təhsil proqramları", perm: [PERMS.EDU_JOURNAL, PERMS.EDU_JOURNAL_VIEW] },
     { href: `/${locale}/dashboard/admin/exams`, label: "İmtahan", section: "Təhsil proqramları", perm: PERMS.EDU_EXAM },
+    {
+      href: `/${locale}/dashboard/admin/exam-grading`,
+      label: "İmtahan yoxlama",
+      section: "Təhsil proqramları",
+      perm: PERMS.EDU_EXAM_GRADE,
+    },
     { href: `/${locale}/dashboard/admin/reports`, label: "Hesabatlar", section: "Hesabatlılıq", perm: PERMS.EDU_EXAM },
     { href: `/${locale}/dashboard/admin/student-transcript`, label: "Tələbə transkripti", section: "Təhsil proqramları", perm: PERMS.EDU_TRANSCRIPT },
   ];
@@ -58,10 +64,7 @@ export default async function DashboardLayout({ children, params }: Props) {
             ]
           : []),
         ...(me.teacher_id
-          ? [
-              { href: `/${locale}/dashboard/exams`, label: "İmtahan balları", section: "Müəllim" },
-              { href: `/${locale}/dashboard/requests`, label: "Müraciətlər", section: "Müəllim" },
-            ]
+          ? [{ href: `/${locale}/dashboard/requests`, label: "Müraciətlər", section: "Müəllim" }]
           : []),
         ...(isTutor ? [{ href: `/${locale}/dashboard/tutor`, label: "Tyutor paneli", section: "Tyutor" }] : []),
         ...adminItems

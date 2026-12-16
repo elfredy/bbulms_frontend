@@ -31,6 +31,7 @@ type Sheet = {
   title: string;
   university: string;
   printed_at: string;
+  exam_date?: string;
   education_year_name: string;
   faculty_name: string;
   speciality_name: string;
@@ -60,11 +61,15 @@ export function ExamSheetDetailClient({
   locale,
   examId,
   backHref,
+  apiBase,
 }: {
   locale: string;
   examId: string;
   backHref: string;
+  /** Default: admin exams API; yoxlayan üçün `/api/exam-grade/{id}` */
+  apiBase?: string;
 }) {
+  const base = apiBase || `/api/admin/exams/${encodeURIComponent(examId)}`;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +84,7 @@ export function ExamSheetDetailClient({
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/admin/exams/${encodeURIComponent(examId)}/sheet`, { credentials: "include", cache: "no-store" })
+    fetch(`${base}/sheet`, { credentials: "include", cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error(await readDetail(res, "İmtahan vərəqi yüklənmədi"));
         return res.json() as Promise<Sheet>;
@@ -93,13 +98,13 @@ export function ExamSheetDetailClient({
     return () => {
       alive = false;
     };
-  }, [examId]);
+  }, [examId, base]);
 
   async function downloadPdf() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/exams/${encodeURIComponent(examId)}/sheet.pdf`, {
+      const res = await fetch(`${base}/sheet.pdf`, {
         credentials: "include",
         cache: "no-store",
       });
@@ -170,7 +175,7 @@ export function ExamSheetDetailClient({
                   <b>İmtahan götürən:</b> ________________________________________________
                 </p>
                 <p>
-                  <b>Tarix:</b> ______________________________
+                  <b>Tarix:</b> {sheet.exam_date || "—"}
                 </p>
               </div>
               <div>
@@ -239,10 +244,8 @@ export function ExamSheetDetailClient({
                 </div>
                 <div>
                   <p>Dekan _______________</p>
-                  <p>Kafedra müdiri _______________</p>
                   <p>İmtahanı qəbul edən _______________</p>
-                  <p>Dekan müavini _______________</p>
-                  <p>Tyutor _______________</p>
+                  <p>Operator _______________</p>
                 </div>
               </div>
             ) : null}

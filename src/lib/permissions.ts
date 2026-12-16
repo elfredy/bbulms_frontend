@@ -11,6 +11,7 @@ export const PERMS = {
   EDU_TIMETABLE: "edu.timetable",
   EDU_JOURNAL: "edu.journal",
   EDU_EXAM: "edu.exam",
+  EDU_EXAM_GRADE: "edu.exam.grade",
   EDU_TRANSCRIPT: "edu.transcript",
   JOURNAL_UZQB: "journal.uzqb",
   JOURNAL_ATTENDANCE_EDIT: "journal.attendance_edit",
@@ -40,9 +41,16 @@ export const ADMIN_ROUTE_PERMS: { match: RegExp | string; perm: PermCode | PermC
   { match: /^courses/, perm: PERMS.EDU_TIMETABLE },
   { match: /^journal/, perm: [PERMS.EDU_JOURNAL, PERMS.EDU_JOURNAL_VIEW] },
   { match: /^exams/, perm: PERMS.EDU_EXAM },
+  { match: /^exam-grading/, perm: PERMS.EDU_EXAM_GRADE },
   { match: /^reports/, perm: PERMS.EDU_EXAM },
   { match: /^student-transcript/, perm: PERMS.EDU_TRANSCRIPT },
 ];
+
+const VIEW_ONLY_PERMS = new Set<string>([
+  PERMS.EDU_JOURNAL_VIEW,
+  PERMS.EDU_SUBJECT_GROUPS_VIEW,
+  PERMS.EDU_EXAM_GRADE,
+]);
 
 type PermSubject = {
   permissions?: string[] | null;
@@ -58,9 +66,7 @@ export function hasPerm(me: PermSubject | null | undefined, ...needed: string[])
   return needed.some((p) => have.has(p));
 }
 
-const VIEW_ONLY_PERMS = new Set<string>([PERMS.EDU_JOURNAL_VIEW, PERMS.EDU_SUBJECT_GROUPS_VIEW]);
-
-/** Yalnız-baxış icazələrindən (tyutor) başqa ən azı bir admin icazəsi var. */
+/** Yalnız-baxış icazələrindən (tyutor / yoxlayan) başqa ən azı bir admin icazəsi var. */
 function hasFullAdminAccess(me: PermSubject | null | undefined): boolean {
   if (!me) return false;
   if (me.is_superadmin) return true;

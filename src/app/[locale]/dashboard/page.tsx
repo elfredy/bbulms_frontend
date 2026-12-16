@@ -24,7 +24,9 @@ export default async function DashboardPage({ params }: Props) {
   const isOffice =
     user.can_access_admin ||
     user.is_superadmin ||
-    ["ADMIN", "SUPERADMIN", "TEDRIS", "DEKANAT"].includes((user.user_type || "").toUpperCase());
+    ["ADMIN", "SUPERADMIN", "TEDRIS", "DEKANAT", "EXAM_ENCODE", "EXAM_GRADE"].includes(
+      (user.user_type || "").toUpperCase(),
+    );
   const isSuperadmin = Boolean(user.is_superadmin);
 
   const teacherCourses = isTeacher ? await getTeacherCourses() : null;

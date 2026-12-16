@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -34,8 +35,6 @@ type StudentOpt = {
   student_id: string;
   full_name: string;
   status_name_az: string | null;
-  enter_code?: string | null;
-  point?: string;
 };
 
 type Lookups = {
@@ -49,13 +48,12 @@ type Lookups = {
   defaults: { type_id: string; int_exam_type: string; repetition: number };
 };
 
-type Mode = "filters" | "create" | "scores";
-
 async function readDetail(res: Response, fallback: string): Promise<string> {
   try {
     const data = await res.json();
     if (typeof data?.detail === "string") return data.detail;
-    if (Array.isArray(data?.detail)) return data.detail.map((d: { msg?: string }) => d.msg || "").filter(Boolean).join("; ") || fallback;
+    if (Array.isArray(data?.detail))
+      return data.detail.map((d: { msg?: string }) => d.msg || "").filter(Boolean).join("; ") || fallback;
   } catch {
     /* ignore */
   }
@@ -84,6 +82,7 @@ function todayDmy(): string {
 }
 
 export function AdminExamClient({ locale }: { locale: string }) {
+  const router = useRouter();
   const [lookups, setLookups] = useState<Lookups | null>(null);
   const [facultyId, setFacultyId] = useState("");
   const [yearId, setYearId] = useState("");
@@ -98,11 +97,8 @@ export function AdminExamClient({ locale }: { locale: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
-  const [mode, setMode] = useState<Mode>("filters");
-  const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
-
-  // create form
   const [cTypeId, setCTypeId] = useState("");
   const [cFacultyId, setCFacultyId] = useState("");
   const [cYearId, setCYearId] = useState("");
@@ -119,11 +115,6 @@ export function AdminExamClient({ locale }: { locale: string }) {
   const [courseStudents, setCourseStudents] = useState<StudentOpt[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
-
-  // scores
-  const [scoreStudents, setScoreStudents] = useState<StudentOpt[]>([]);
-  const [scorePoints, setScorePoints] = useState<Record<string, string>>({});
-  const [scoreMeta, setScoreMeta] = useState<{ exam_status_az?: string; course_id?: string } | null>(null);
 
   const pageSize = 50;
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
@@ -191,7 +182,7 @@ export function AdminExamClient({ locale }: { locale: string }) {
   }, [lookups, loadList]);
 
   useEffect(() => {
-    if (mode !== "create" || !cYearId) return;
+    if (!creating || !cYearId) return;
     let alive = true;
     (async () => {
       const params = new URLSearchParams();
@@ -211,10 +202,10 @@ export function AdminExamClient({ locale }: { locale: string }) {
     return () => {
       alive = false;
     };
-  }, [mode, cFacultyId, cYearId, cSemesterId]);
+  }, [creating, cFacultyId, cYearId, cSemesterId]);
 
   useEffect(() => {
-    if (mode !== "create" || !cCourseId) {
+    if (!creating || !cCourseId) {
       setCourseStudents([]);
       setSelectedStudents(new Set());
       return;
@@ -238,11 +229,10 @@ export function AdminExamClient({ locale }: { locale: string }) {
     return () => {
       alive = false;
     };
-  }, [mode, cCourseId]);
+  }, [creating, cCourseId]);
 
   const openCreate = () => {
-    setMode("create");
-    setSelectedExamId(null);
+    setCreating(true);
     setOkMsg(null);
     setError(null);
     setCStartDate(todayDmy());
@@ -252,32 +242,6 @@ export function AdminExamClient({ locale }: { locale: string }) {
       setCTypeId(lookups.defaults?.type_id || lookups.exam_types[0]?.id || "");
       setCIntType(lookups.defaults?.int_exam_type || lookups.int_exam_types[0]?.id || "");
       setCYearId(lookups.current_year_id || yearId || "");
-    }
-  };
-
-  const openScores = async (examId: string) => {
-    setMode("scores");
-    setSelectedExamId(examId);
-    setOkMsg(null);
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/admin/exams/${examId}/scores`, { credentials: "include", cache: "no-store" });
-      if (!res.ok) {
-        setError(await readDetail(res, "Ballar yüklənmədi"));
-        return;
-      }
-      const data = await res.json();
-      const list: StudentOpt[] = data.items || [];
-      setScoreStudents(list);
-      setScoreMeta({ exam_status_az: data.exam_status_az, course_id: data.course_id });
-      const pts: Record<string, string> = {};
-      for (const s of list) pts[s.student_id] = s.point || "";
-      setScorePoints(pts);
-    } catch {
-      setError("Ballar yüklənmədi");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -312,11 +276,14 @@ export function AdminExamClient({ locale }: { locale: string }) {
         return;
       }
       const data = await res.json();
+      if (data.id) {
+        router.push(`/${locale}/dashboard/admin/exams/${encodeURIComponent(String(data.id))}`);
+        return;
+      }
       setOkMsg(`İmtahan əlavə olundu (${data.student_count || 0} tələbə)`);
-      setMode("filters");
+      setCreating(false);
       setPage(1);
       await loadList();
-      if (data.id) void openScores(String(data.id));
     } catch {
       setError("İmtahan yaradılmadı");
     } finally {
@@ -324,59 +291,8 @@ export function AdminExamClient({ locale }: { locale: string }) {
     }
   };
 
-  const submitScores = async () => {
-    if (!selectedExamId) return;
-    setSaving(true);
-    setError(null);
-    setOkMsg(null);
-    try {
-      const scores = scoreStudents.map((s) => ({
-        student_id: s.student_id,
-        point: scorePoints[s.student_id] ?? "",
-      }));
-      const res = await fetch(`/api/admin/exams/${selectedExamId}/scores`, {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scores }),
-      });
-      if (!res.ok) {
-        setError(await readDetail(res, "Ballar saxlanılmadı"));
-        return;
-      }
-      const data = await res.json();
-      setOkMsg(`${data.saved || 0} bal yadda saxlandı`);
-    } catch {
-      setError("Ballar saxlanılmadı");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const deleteExam = async (examId: string) => {
-    if (!window.confirm("İmtahanı silmək istəyirsiniz?")) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/admin/exams/${examId}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        setError(await readDetail(res, "Silinmədi"));
-        return;
-      }
-      if (selectedExamId === examId) {
-        setMode("filters");
-        setSelectedExamId(null);
-      }
-      setOkMsg("İmtahan silindi");
-      await loadList();
-    } catch {
-      setError("Silinmədi");
-    } finally {
-      setBusy(false);
-    }
+  const openDetail = (examId: string) => {
+    router.push(`/${locale}/dashboard/admin/exams/${encodeURIComponent(examId)}`);
   };
 
   const facultyOpts = useMemo(
@@ -409,8 +325,6 @@ export function AdminExamClient({ locale }: { locale: string }) {
   );
 
   const allSelected = courseStudents.length > 0 && selectedStudents.size === courseStudents.length;
-
-  void locale;
 
   return (
     <div className={styles.wrap}>
@@ -477,37 +391,34 @@ export function AdminExamClient({ locale }: { locale: string }) {
           </div>
           <div className={styles.fieldGrow}>
             <span className={styles.label}>Axtarış</span>
-            <input
-              className={styles.input}
-              value={qDraft}
-              placeholder="Kod / fənn / otaq"
-              onChange={(e) => setQDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
+            <div className={styles.searchRow}>
+              <input
+                className={styles.input}
+                value={qDraft}
+                placeholder="Kod / fənn / otaq"
+                onChange={(e) => setQDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setQ(qDraft.trim());
+                    setPage(1);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={() => {
                   setQ(qDraft.trim());
                   setPage(1);
-                }
-              }}
-            />
-          </div>
-          <div className={styles.toolbarActions}>
-            <button
-              type="button"
-              className={styles.btn}
-              onClick={() => {
-                setQ(qDraft.trim());
-                setPage(1);
-              }}
-            >
-              Axtar
-            </button>
-            <button type="button" className={styles.btnPrimary} onClick={openCreate}>
-              İmtahan əlavə et
-            </button>
+                }}
+              >
+                Axtar
+              </button>
+            </div>
           </div>
         </div>
 
-        {error ? <p className={styles.error}>{error}</p> : null}
+        {error && !creating ? <p className={styles.error}>{error}</p> : null}
         {okMsg ? <p className={styles.ok}>{okMsg}</p> : null}
 
         <div className={styles.gridCard}>
@@ -522,20 +433,29 @@ export function AdminExamClient({ locale }: { locale: string }) {
                   <tr>
                     <th className={`${styles.th} ${styles.tdNum}`}>#</th>
                     <th className={styles.th}>Növü</th>
-                    <th className={styles.th}>Kod</th>
+                    <th className={styles.th}>Kod / Fənn</th>
                     <th className={styles.th}>Başlama</th>
                     <th className={styles.th}>Saat</th>
                     <th className={styles.th}>Otaq</th>
                     <th className={styles.th}>Status</th>
                     <th className={styles.th}>Tələbə</th>
-                    <th className={styles.th} />
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((row, idx) => (
                     <tr
                       key={row.id}
-                      className={`${styles.row} ${selectedExamId === row.id ? styles.rowActive : ""}`}
+                      className={`${styles.row} ${styles.rowClickable}`}
+                      onClick={() => openDetail(row.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openDetail(row.id);
+                        }
+                      }}
+                      tabIndex={0}
+                      role="link"
+                      title="Detala keç"
                     >
                       <td className={`${styles.td} ${styles.tdNum}`}>{(page - 1) * pageSize + idx + 1}</td>
                       <td className={styles.td}>{row.type_name_az || "—"}</td>
@@ -552,15 +472,6 @@ export function AdminExamClient({ locale }: { locale: string }) {
                         </span>
                       </td>
                       <td className={styles.td}>{row.student_count}</td>
-                      <td className={styles.td}>
-                        <button type="button" className={styles.linkBtn} onClick={() => void openScores(row.id)}>
-                          Ballar
-                        </button>
-                        {" · "}
-                        <button type="button" className={styles.linkBtn} onClick={() => void deleteExam(row.id)}>
-                          Sil
-                        </button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -593,9 +504,10 @@ export function AdminExamClient({ locale }: { locale: string }) {
       </div>
 
       <aside className={styles.side}>
-        {mode === "create" ? (
+        {creating ? (
           <>
             <h2 className={styles.sideTitle}>İmtahan əlavə et</h2>
+            {error ? <p className={styles.error}>{error}</p> : null}
             <div className={styles.field}>
               <span className={styles.label}>İmtahan növü *</span>
               <SearchableSelect value={cTypeId} options={typeOpts} onChange={setCTypeId} />
@@ -659,7 +571,12 @@ export function AdminExamClient({ locale }: { locale: string }) {
             </div>
             <div className={styles.field}>
               <span className={styles.label}>Başlama tarixi *</span>
-              <input className={styles.input} value={cStartDate} onChange={(e) => setCStartDate(e.target.value)} placeholder="DD/MM/YYYY" />
+              <input
+                className={styles.input}
+                value={cStartDate}
+                onChange={(e) => setCStartDate(e.target.value)}
+                placeholder="DD/MM/YYYY"
+              />
             </div>
             <div className={styles.field}>
               <span className={styles.label}>Başlama / bitmə</span>
@@ -717,125 +634,13 @@ export function AdminExamClient({ locale }: { locale: string }) {
               </button>
               <button
                 type="button"
-                className={styles.btnDanger}
+                className={styles.btn}
                 onClick={() => {
-                  setMode("filters");
+                  setCreating(false);
                   setError(null);
                 }}
               >
-                Geri
-              </button>
-            </div>
-          </>
-        ) : mode === "scores" && selectedExamId ? (
-          <>
-            <h2 className={styles.sideTitle}>İmtahan balları</h2>
-            <p className={styles.meta}>
-              {scoreMeta?.exam_status_az || "—"} · {scoreStudents.length} tələbə
-              <br />
-              Əsas → jurnal EVA_03 · Təkrar → repeat_exam
-            </p>
-            <p className={styles.meta}>Kod yalnız admində görünür; müəllim yalnız kodla yazır.</p>
-            <div className={styles.studentList} style={{ maxHeight: "52vh" }}>
-              {scoreStudents.map((s, i) => (
-                <div key={s.student_id} className={styles.studentRow} style={{ gridTemplateColumns: "22px 72px 1fr 72px" }}>
-                  <span className={styles.meta}>{i + 1}</span>
-                  <span style={{ fontFamily: "ui-monospace, monospace", fontWeight: 800, fontSize: "0.75rem" }}>
-                    {s.enter_code || "—"}
-                  </span>
-                  <span>{s.full_name}</span>
-                  <input
-                    className={styles.scoreInput}
-                    value={scorePoints[s.student_id] ?? ""}
-                    onChange={(e) =>
-                      setScorePoints((prev) => ({
-                        ...prev,
-                        [s.student_id]: e.target.value,
-                      }))
-                    }
-                    inputMode="decimal"
-                    placeholder="0"
-                  />
-                </div>
-              ))}
-            </div>
-            <div className={styles.actions}>
-              <button type="button" className={styles.btnPrimary} disabled={saving} onClick={() => void submitScores()}>
-                {saving ? "Saxlanır…" : "Balları saxla"}
-              </button>
-              <button
-                type="button"
-                className={styles.btn}
-                onClick={() => {
-                  if (!selectedExamId) return;
-                  void (async () => {
-                    try {
-                      const res = await fetch(
-                        `/api/admin/exams/${encodeURIComponent(selectedExamId)}/sheet.pdf`,
-                        { credentials: "include", cache: "no-store" },
-                      );
-                      if (!res.ok) {
-                        setError(await readDetail(res, "PDF alınmadı"));
-                        return;
-                      }
-                      const blob = await res.blob();
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `imtahan_vereqi_${selectedExamId}.pdf`;
-                      document.body.appendChild(a);
-                      a.click();
-                      a.remove();
-                      URL.revokeObjectURL(url);
-                    } catch {
-                      setError("PDF alınmadı");
-                    }
-                  })();
-                }}
-              >
-                PDF (İmtahan vərəqi)
-              </button>
-              <button
-                type="button"
-                className={styles.btn}
-                onClick={() => {
-                  if (!selectedExamId) return;
-                  void (async () => {
-                    try {
-                      const res = await fetch(
-                        `/api/admin/exams/${encodeURIComponent(selectedExamId)}/scores/export`,
-                        { credentials: "include", cache: "no-store" },
-                      );
-                      if (!res.ok) {
-                        setError(await readDetail(res, "Export alınmadı"));
-                        return;
-                      }
-                      const blob = await res.blob();
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `imtahan_kodlar_${selectedExamId}.xlsx`;
-                      document.body.appendChild(a);
-                      a.click();
-                      a.remove();
-                      URL.revokeObjectURL(url);
-                    } catch {
-                      setError("Export alınmadı");
-                    }
-                  })();
-                }}
-              >
-                Excel (kodlar)
-              </button>
-              <button
-                type="button"
-                className={styles.btn}
-                onClick={() => {
-                  setMode("filters");
-                  setSelectedExamId(null);
-                }}
-              >
-                Geri
+                Ləğv et
               </button>
             </div>
           </>
@@ -843,7 +648,8 @@ export function AdminExamClient({ locale }: { locale: string }) {
           <>
             <h2 className={styles.sideTitle}>İmtahan</h2>
             <p className={styles.meta}>
-              Siyahıdan imtahan seçib balları əl ilə daxil edin, və ya yeni imtahan əlavə edin.
+              Soldan imtahana klikləyin — detal və şifrələmə açılacaq. Yeni imtahan üçün aşağıdakı düyməni istifadə
+              edin.
             </p>
             <button type="button" className={styles.btnPrimary} onClick={openCreate}>
               İmtahan əlavə et

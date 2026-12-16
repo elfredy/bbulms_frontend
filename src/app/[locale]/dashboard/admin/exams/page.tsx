@@ -22,8 +22,7 @@ export default async function AdminExamsPage({ params }: Props) {
         <div>
           <h1 className={styles.title}>İmtahan</h1>
           <p className={styles.meta}>
-            İmtahan əlavə edin və tələbə nəticələrini əl ilə daxil edin. Əsas imtahan balları jurnala (EVA_03), təkrar
-            imtahan balları isə təkrar imtahan cədvəlinə yazılır.
+            Sağdan imtahan əlavə edin. Siyahıdan imtahana klikləyib detal səhifəsində şifrələyin.
           </p>
         </div>
       </header>

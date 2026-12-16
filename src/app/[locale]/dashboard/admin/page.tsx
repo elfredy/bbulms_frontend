@@ -46,13 +46,14 @@ export default async function AdminHomePage({ params }: Props) {
         { href: `/${locale}/dashboard/admin/courses`, label: t("timetable"), perm: PERMS.EDU_TIMETABLE },
         { href: `/${locale}/dashboard/admin/journal`, label: "Jurnal admin", perm: [PERMS.EDU_JOURNAL, PERMS.EDU_JOURNAL_VIEW] },
         { href: `/${locale}/dashboard/admin/exams`, label: "İmtahan", perm: PERMS.EDU_EXAM },
+        { href: `/${locale}/dashboard/admin/exam-grading`, label: "İmtahan yoxlama", perm: PERMS.EDU_EXAM_GRADE },
         { href: `/${locale}/dashboard/admin/student-transcript`, label: "Tələbə transkripti", perm: PERMS.EDU_TRANSCRIPT },
       ],
     },
     {
       title: "Hesabatlılıq",
       items: [
-        { href: `/${locale}/dashboard/admin/reports`, label: "İmtahan vərəqi", perm: PERMS.EDU_EXAM },
+        { href: `/${locale}/dashboard/admin/reports`, label: "Hesabatlar", perm: PERMS.EDU_EXAM },
       ],
     },
   ]

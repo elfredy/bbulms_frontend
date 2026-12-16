@@ -16,6 +16,8 @@ const ROLE_OPTIONS = [
   { id: "ADMIN", label: "Admin" },
   { id: "TEDRIS", label: "Tədris şöbəsi" },
   { id: "DEKANAT", label: "Dekanat" },
+  { id: "EXAM_ENCODE", label: "İmtahan şifrələyəni" },
+  { id: "EXAM_GRADE", label: "İmtahan yoxlayanı" },
   { id: "SUPERADMIN", label: "Superadmin" },
 ];
 
