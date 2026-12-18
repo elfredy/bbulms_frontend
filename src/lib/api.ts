@@ -633,6 +633,7 @@ export type CourseExerciseItem = {
   end_date: string | null;
   editable: boolean;
   confirmed?: boolean;
+  deletable?: boolean;
   unlock_request?: string | null;
 };
 

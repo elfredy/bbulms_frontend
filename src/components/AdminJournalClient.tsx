@@ -641,6 +641,36 @@ export function AdminJournalClient({
     }
   }
 
+  async function deleteExercise(exerciseId: string, label: string) {
+    if (!courseId) return;
+    if (
+      !window.confirm(
+        `${label} tarixi silinsin? Təsdiqlənmiş olsa belə jurnalda görünməyəcək və yazılmış qiymətlər silinəcək.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setOkMsg(null);
+    try {
+      const res = await fetch(
+        `/api/admin/journal/courses/${encodeURIComponent(courseId)}/exercises/${encodeURIComponent(exerciseId)}`,
+        { method: "DELETE", credentials: "include" },
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(typeof data?.detail === "string" ? data.detail : "Tarix silinmədi");
+        return;
+      }
+      setOkMsg("Kollokvium/referat tarixi silindi.");
+      window.dispatchEvent(new Event("bbu-journal-unlocks-changed"));
+      await loadGrid(courseId, focusMeetingId || undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const confirmedCount = meetings.filter(
     (m) => Boolean(m.confirmed) || String(m.point_status ?? "") === STATUS_CONFIRMED,
   ).length;
@@ -941,6 +971,7 @@ export function AdminJournalClient({
                   ) : null}
                   {shownExercises.map((ex) => {
                     const request = String(ex.unlock_request ?? "").trim();
+                    const canLift = Boolean(ex.confirmed) || Boolean(request);
                     return (
                       <th
                         key={ex.course_execises_id}
@@ -949,11 +980,24 @@ export function AdminJournalClient({
                         <div className={styles.headDate}>{ex.label}</div>
                         <span className={styles.headTime}>{fmtDot(ex.start_date) || " "}</span>
                         <span className={styles.headStatus}>{ex.confirmed ? "Təsdiq olunub" : " "}</span>
-                        {request && canManage ? (
+                        {canManage ? (
+                          <button
+                            type="button"
+                            className={styles.deleteSlotBtn}
+                            disabled={busy}
+                            title="Kollokvium/referat tarixini sil"
+                            onClick={() => void deleteExercise(ex.course_execises_id, ex.label)}
+                          >
+                            Tarixi sil
+                          </button>
+                        ) : null}
+                        {canLift && canManage ? (
                           <div className={styles.requestBox}>
-                            <span className={styles.requestText} title={request}>
-                              {request}
-                            </span>
+                            {request ? (
+                              <span className={styles.requestText} title={request}>
+                                {request}
+                              </span>
+                            ) : null}
                             <button
                               type="button"
                               className={styles.liftBtn}

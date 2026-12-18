@@ -1143,7 +1143,9 @@ export function JournalClient({
       setExerciseItemsByType((prev) => {
         const items = [...(prev[type]?.items ?? [])];
         const id = String(created.item.course_execises_id);
-        if (!items.some((it) => String(it.course_execises_id) === id)) items.push(created.item);
+        if (!items.some((it) => String(it.course_execises_id) === id)) {
+          items.push({ ...created.item, deletable: created.item.deletable !== false });
+        }
         return { ...prev, [type]: { items } };
       });
       setNewExerciseDateByType((prev) => ({ ...prev, [type]: "" }));
@@ -1198,8 +1200,17 @@ export function JournalClient({
         delete next[exerciseId];
         return next;
       });
+      setExerciseItemsByType((prev) => {
+        const pack = prev[exType];
+        if (!pack) return prev;
+        return {
+          ...prev,
+          [exType]: { items: pack.items.filter((it) => String(it.course_execises_id) !== exerciseId) },
+        };
+      });
       loadExercises(exType);
       loadResult();
+      refreshCloseStatus();
     });
   }
 
@@ -1765,7 +1776,9 @@ export function JournalClient({
           ...prev,
           [exType]: {
             items: cur.items.map((it) =>
-              touched.has(String(it.course_execises_id)) ? { ...it, confirmed: true, editable: false } : it,
+              touched.has(String(it.course_execises_id))
+                ? { ...it, confirmed: true, editable: false, deletable: false }
+                : it,
             ),
           },
         };
@@ -2407,9 +2420,10 @@ export function JournalClient({
                             const eid = String(it.course_execises_id);
                             const appealKey = `ex:${eid}`;
                             const appeal = String(it.unlock_request ?? "").trim();
-                            const canAppeal = !it.editable;
+                            // Təsdiqlənmiş / bağlı / jurnal bağlı → müraciət (təsdiqi qaldırmaq üçün)
+                            const canAppeal = Boolean(it.confirmed) || !it.editable || journalClosed;
                             const canEditDate = !it.confirmed && (exType === "colloquium" || Boolean(it.editable));
-                            const canDeleteDate = !it.confirmed && !journalClosed;
+                            const canDeleteDate = Boolean(it.deletable);
                             const canConfirmDate = !it.confirmed && Boolean(it.editable) && exerciseGradedForConfirm(exType, eid);
                             return (
                             <th key={eid} className={`${styles.th} ${styles.thCell}`}>
