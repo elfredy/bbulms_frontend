@@ -45,6 +45,7 @@ type Exercise = {
   start_date: string | null;
   confirmed?: boolean;
   unlock_request?: string | null;
+  half_group_az?: string | null;
 };
 type ExerciseCell = { student_id: string; course_execises_id: string; value: string | null };
 type SummaryRow = {
@@ -456,15 +457,25 @@ export function AdminJournalClient({
     const counters = { colloquium: 0, referat: 0 };
     return (grid?.exercises ?? []).map((ex) => {
       counters[ex.type] += 1;
-      return { ...ex, label: `${ex.type === "colloquium" ? "Kollokvium" : "Referat"} ${counters[ex.type]}` };
+      const half = String(ex.half_group_az ?? "").trim();
+      const base = `${ex.type === "colloquium" ? "Kollokvium" : "Referat"} ${counters[ex.type]}`;
+      return { ...ex, label: half ? `${base} · ${half}` : base };
     });
   }, [grid]);
 
   const shownExercises = useMemo(() => {
-    if (evalView === "colloquium") return exerciseColumns.filter((ex) => ex.type === "colloquium");
-    if (evalView === "referat") return exerciseColumns.filter((ex) => ex.type === "referat");
-    return [];
-  }, [evalView, exerciseColumns]);
+    const typed =
+      evalView === "colloquium"
+        ? exerciseColumns.filter((ex) => ex.type === "colloquium")
+        : evalView === "referat"
+          ? exerciseColumns.filter((ex) => ex.type === "referat")
+          : [];
+    if (!halfFilter) return typed;
+    return typed.filter((ex) => {
+      const half = String(ex.half_group_az ?? "").trim();
+      return !half || half.split(",").map((x) => x.trim()).includes(halfFilter);
+    });
+  }, [evalView, exerciseColumns, halfFilter]);
 
   const summaryByStudent = useMemo(() => {
     const m = new Map<string, SummaryRow>();

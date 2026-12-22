@@ -1134,7 +1134,7 @@ export function JournalClient({
     setErr(null);
     setExerciseBusy(true);
     try {
-      const created = await createTeacherCourseExercise(courseId, { type, start_date: d });
+      const created = await createTeacherCourseExercise(courseId, { type, start_date: d }, courseTeacherIds);
       if (!created.ok) {
         setErr(created.error);
         return;
@@ -1176,7 +1176,7 @@ export function JournalClient({
     if (current && dateOnly(current.start_date) === next) return;
     setErr(null);
     startTransition(async () => {
-      const res = await updateTeacherCourseExercise(courseId, exerciseId, exType, next);
+      const res = await updateTeacherCourseExercise(courseId, exerciseId, exType, next, courseTeacherIds);
       if (!res.ok) {
         setErr(res.error);
         return;
@@ -1189,7 +1189,7 @@ export function JournalClient({
     if (!window.confirm(`${label} tarixini silmək istəyirsiniz? Bu tarixə yazılmış qiymətlər də silinəcək.`)) return;
     setErr(null);
     startTransition(async () => {
-      const res = await deleteTeacherCourseExercise(courseId, exerciseId, exType);
+      const res = await deleteTeacherCourseExercise(courseId, exerciseId, exType, courseTeacherIds);
       if (!res.ok) {
         setErr(res.error);
         return;

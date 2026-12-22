@@ -238,8 +238,10 @@ export async function getTeacherCourseExercises(
 export async function createTeacherCourseExercise(
   courseId: string,
   body: CourseExerciseCreateRequest,
+  courseTeacherIds?: string[] | null,
 ): Promise<{ ok: true; item: CourseExerciseItem } | { ok: false; error: string }> {
-  const res = await fetch(`/api/teacher/courses/${courseId}/course-exercises`, {
+  const qs = exerciseCtQs(courseTeacherIds).replace(/^&/, "?");
+  const res = await fetch(`/api/teacher/courses/${courseId}/course-exercises${qs}`, {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
@@ -255,9 +257,10 @@ export async function updateTeacherCourseExercise(
   courseExecisesId: string,
   type: string,
   startDate: string,
+  courseTeacherIds?: string[] | null,
 ): Promise<{ ok: true; item: CourseExerciseItem } | { ok: false; error: string }> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercises/${encodeURIComponent(courseExecisesId)}?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercises/${encodeURIComponent(courseExecisesId)}?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     {
       method: "PATCH",
       credentials: "include",
@@ -274,9 +277,10 @@ export async function deleteTeacherCourseExercise(
   courseId: string,
   courseExecisesId: string,
   type: string,
+  courseTeacherIds?: string[] | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const res = await fetch(
-    `/api/teacher/courses/${courseId}/course-exercises/${encodeURIComponent(courseExecisesId)}?type=${encodeURIComponent(type)}`,
+    `/api/teacher/courses/${courseId}/course-exercises/${encodeURIComponent(courseExecisesId)}?type=${encodeURIComponent(type)}${exerciseCtQs(courseTeacherIds)}`,
     { method: "DELETE", credentials: "include" },
   );
   if (!res.ok) return { ok: false, error: (await readErrorDetail(res)) || "Tarix silinmədi" };
