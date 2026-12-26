@@ -246,12 +246,14 @@
 }
 
 .sheet {
-  width: 1040px;
+  width: 210mm;
+  min-height: 297mm;
   margin: 0 auto;
   background: #fff;
   color: #111;
-  padding: 18px 20px 16px;
+  padding: 10mm 10mm 12mm;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
 }
 
 .sheetTitle {
@@ -291,7 +293,32 @@
   width: 100%;
   margin-top: 12px;
   border-collapse: collapse;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
+  table-layout: fixed;
+}
+
+.sheetTable th:nth-child(1),
+.sheetTable td:nth-child(1) {
+  width: 8mm;
+}
+
+.sheetTable th:nth-child(3),
+.sheetTable td:nth-child(3) {
+  width: 18mm;
+}
+
+.sheetTable th:nth-child(4),
+.sheetTable td:nth-child(4),
+.sheetTable th:nth-child(5),
+.sheetTable td:nth-child(5) {
+  width: 24mm;
+}
+
+.sheetTable th:nth-child(6),
+.sheetTable td:nth-child(6),
+.sheetTable th:nth-child(7),
+.sheetTable td:nth-child(7) {
+  width: 18mm;
 }
 
 .sheetTable th,
@@ -349,6 +376,7 @@
 
   .sheet {
     width: auto;
+    min-height: 0;
     max-width: none;
     box-shadow: none;
     padding: 0;

@@ -22,8 +22,7 @@ export default async function ExamGradingPage({ params }: Props) {
         <div>
           <h1 className={styles.title}>İmtahan yoxlama</h1>
           <p className={styles.meta}>
-            Bütün əlavə olunmuş imtahanlardan filterlə seçin. Yalnız fənn adı və şifrələr görünür — balı şifrənin
-            qarşısına yazın (0–50 və ya «gəlmədi»).
+            Siyahıdan imtahana klikləyib detal səhifəsində yoxlayın. Yalnız fənn adı və şifrələr görünür.
           </p>
         </div>
       </header>

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ExamGraderReportClient } from "@/components/ExamGraderReportClient";
 import { ExamSheetReportClient } from "@/components/ExamSheetReportClient";
 import { SessionFinalReportClient } from "@/components/SessionFinalReportClient";
 import { getMe } from "@/lib/api";
@@ -24,7 +25,8 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
   if (!me) redirect(`/${locale}/login`);
   if (!canAccessAdminPath(me, "reports")) redirect(`/${locale}/dashboard`);
 
-  const tab = one(sp.tab) === "session" ? "session" : "exam";
+  const tabRaw = one(sp.tab);
+  const tab = tabRaw === "session" ? "session" : tabRaw === "graders" ? "graders" : "exam";
   const filters = {
     facultyId: one(sp.faculty_id),
     yearId: one(sp.education_year_id),
@@ -40,7 +42,9 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
           <p className={styles.meta}>
             {tab === "session"
               ? "Akademik qrup üzrə sessiya yekun bal matrisi. Excel export mümkündür."
-              : "İmtahanı seçin. Vərəq açılır, oradan çap və PDF almaq olur."}
+              : tab === "graders"
+                ? "FİN üzrə: hansı müəllim neçə imtahan yoxlayıb. Excel export mümkündür."
+                : "İmtahanı seçin. Vərəq açılır, oradan çap və PDF almaq olur."}
           </p>
         </div>
       </header>
@@ -58,9 +62,17 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
           >
             Sessiya üzrə yekun hesabat
           </a>
+          <a
+            className={`${reportTabs.tab} ${tab === "graders" ? reportTabs.tabActive : ""}`}
+            href={`/${locale}/dashboard/admin/reports?tab=graders`}
+          >
+            İmtahan yoxlama hesabatı
+          </a>
         </div>
         {tab === "session" ? (
           <SessionFinalReportClient initial={filters} />
+        ) : tab === "graders" ? (
+          <ExamGraderReportClient initial={{ yearId: filters.yearId, semesterId: filters.semesterId }} />
         ) : (
           <ExamSheetReportClient
             locale={locale}

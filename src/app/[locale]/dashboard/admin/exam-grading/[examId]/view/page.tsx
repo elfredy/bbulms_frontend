@@ -16,7 +16,7 @@ export default async function ExamGradeSheetViewPage({ params }: Props) {
   if (!me) redirect(`/${locale}/login`);
   if (!canAccessAdminPath(me, "exam-grading")) redirect(`/${locale}/dashboard`);
 
-  const backHref = `/${locale}/dashboard/admin/exam-grading`;
+  const backHref = `/${locale}/dashboard/admin/exam-grading/${encodeURIComponent(examId)}`;
 
   return (
     <div className={styles.pageWide}>

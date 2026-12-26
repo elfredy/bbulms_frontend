@@ -358,7 +358,7 @@
 }
 
 .scoreInput {
-  width: 72px;
+  width: 120px;
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
@@ -384,4 +384,44 @@
   gap: 6px;
   font-size: 0.78rem;
   color: var(--muted);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal {
+  width: min(420px, 100%);
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.22);
+  padding: 18px 18px 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+
+.modalHint {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #0f172a;
+  line-height: 1.45;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

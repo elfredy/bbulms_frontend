@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { anyScoreOverMax, ExamScoreField, SCORE_OVER_MAX } from "@/components/ExamScoreField";
+
 import styles from "./AdminExam.module.css";
 
 type StudentOpt = {
@@ -79,6 +81,8 @@ export function AdminExamDetailClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [dupPopup, setDupPopup] = useState<string | null>(null);
+  const [scorePopup, setScorePopup] = useState<string | null>(null);
 
   const listHref = `/${locale}/dashboard/admin/exams`;
   const viewHref = `/${locale}/dashboard/admin/exams/${encodeURIComponent(examId)}/view`;
@@ -115,7 +119,7 @@ export function AdminExamDetailClient({
       setStudents(list);
       setHasGrades(Boolean(scoresData.has_grades));
       setGradedCount(Number(scoresData.graded_count) || 0);
-      setCodePrefix(String(scoresData.code_prefix || "").toUpperCase());
+      setCodePrefix(String(scoresData.code_prefix || ""));
       const nums: Record<string, string> = {};
       const pts: Record<string, string> = {};
       for (const s of list) {
@@ -140,9 +144,31 @@ export function AdminExamDetailClient({
       setError("Qiymətləndirmə var — şifrə və prefiks dəyişdirilə bilməz");
       return;
     }
-    const prefix = codePrefix.trim().toUpperCase();
-    if (prefix.length < 2) {
-      setError("Prefiks ən azı 2 hərf olmalıdır (məs. AA)");
+    const prefix = codePrefix.trim();
+    if (prefix.length < 2 || !/[A-Za-z]/.test(prefix) || !/^[A-Za-z-]+$/.test(prefix)) {
+      setError("Prefiks ən azı 2 simvol olmalıdır (hərf və -; məs. AA, ab, A-)");
+      return;
+    }
+    const seen = new Map<string, string>();
+    const duplicates: string[] = [];
+    for (const s of students) {
+      const number = (codeNumbers[s.student_id] ?? "").trim();
+      if (!number) continue;
+      const code = `${prefix}${number}`;
+      const key = code.toUpperCase();
+      if (seen.has(key)) {
+        if (!duplicates.includes(code)) duplicates.push(code);
+      } else {
+        seen.set(key, code);
+      }
+    }
+    if (duplicates.length) {
+      setError(null);
+      setDupPopup(
+        duplicates.length === 1
+          ? `Təkrarlanan şifrə: ${duplicates[0]}`
+          : `Təkrarlanan şifrələr: ${duplicates.join(", ")}`,
+      );
       return;
     }
     setSaving(true);
@@ -162,11 +188,16 @@ export function AdminExamDetailClient({
         }),
       });
       if (!res.ok) {
-        setError(await readDetail(res, "Şifrələr saxlanılmadı"));
+        const detail = await readDetail(res, "Şifrələr saxlanılmadı");
+        if (detail.startsWith("Təkrarlanan şifrə")) {
+          setDupPopup(detail);
+        } else {
+          setError(detail);
+        }
         return;
       }
       const data = await res.json();
-      const savedPrefix = String(data.code_prefix || prefix).toUpperCase();
+      const savedPrefix = String(data.code_prefix || prefix);
       setCodePrefix(savedPrefix);
       setStudents((prev) =>
         prev.map((s) => {
@@ -189,6 +220,11 @@ export function AdminExamDetailClient({
 
   const submitScores = async () => {
     if (!canScoreByName) return;
+    if (anyScoreOverMax(Object.values(scorePoints))) {
+      setError(null);
+      setScorePopup(SCORE_OVER_MAX);
+      return;
+    }
     setSaving(true);
     setError(null);
     setOkMsg(null);
@@ -205,7 +241,9 @@ export function AdminExamDetailClient({
         }),
       });
       if (!res.ok) {
-        setError(await readDetail(res, "Ballar saxlanılmadı"));
+        const detail = await readDetail(res, "Ballar saxlanılmadı");
+        if (detail.includes("50-dən çox")) setScorePopup(detail);
+        else setError(detail);
         return;
       }
       const data = await res.json();
@@ -319,7 +357,7 @@ export function AdminExamDetailClient({
             <p className={styles.meta}>
               {codesLocked
                 ? "Qiymətləndirmədən sonra şifrələr yalnız baxış üçündür."
-                : "Prefiksi bir dəfə yazın (min. 2 hərf). Hər tələbəyə nömrəni əl ilə yazın (max. 4 rəqəm)."}
+                : "Prefiksi bir dəfə yazın (hərf və -, min. 2 simvol). Hər tələbəyə nömrəni əl ilə yazın (max. 4 rəqəm)."}
               {students.length ? ` · ${students.length} tələbə` : ""}
             </p>
           </div>
@@ -328,9 +366,9 @@ export function AdminExamDetailClient({
             <input
               className={styles.input}
               value={codePrefix}
-              onChange={(e) => setCodePrefix(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
+              onChange={(e) => setCodePrefix(e.target.value.replace(/[^A-Za-z-]/g, ""))}
               placeholder="AA"
-              maxLength={8}
+              maxLength={12}
               disabled={codesLocked || saving}
               readOnly={codesLocked}
               style={{ fontFamily: "ui-monospace, monospace", fontWeight: 800, letterSpacing: "0.08em" }}
@@ -390,18 +428,16 @@ export function AdminExamDetailClient({
                       <td className={`${styles.td} ${styles.codeCell}`}>{full}</td>
                       <td className={styles.td}>
                         {canScoreByName ? (
-                          <input
-                            className={styles.scoreInput}
+                          <ExamScoreField
                             value={point}
-                            onChange={(e) =>
+                            disabled={saving}
+                            inputClassName={styles.scoreInput}
+                            onChange={(next) =>
                               setScorePoints((prev) => ({
                                 ...prev,
-                                [s.student_id]: e.target.value,
+                                [s.student_id]: next,
                               }))
                             }
-                            inputMode="decimal"
-                            placeholder="0–50"
-                            title="0–50 və ya gəlmədi"
                           />
                         ) : (
                           <span>{point || "—"}</span>
@@ -443,6 +479,36 @@ export function AdminExamDetailClient({
           ) : null}
         </div>
       </section>
+      {dupPopup ? (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="dup-code-title">
+          <div className={styles.modal}>
+            <h3 id="dup-code-title" className={styles.modalTitle}>
+              Təkrarlanan şifrə
+            </h3>
+            <p className={styles.modalHint}>{dupPopup}</p>
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.btnPrimary} onClick={() => setDupPopup(null)}>
+                Bağla
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {scorePopup ? (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="score-max-title">
+          <div className={styles.modal}>
+            <h3 id="score-max-title" className={styles.modalTitle}>
+              Bal xətası
+            </h3>
+            <p className={styles.modalHint}>{scorePopup}</p>
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.btnPrimary} onClick={() => setScorePopup(null)}>
+                Bağla
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

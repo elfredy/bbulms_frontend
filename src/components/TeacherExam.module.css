@@ -1,11 +1,17 @@
+.page {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
 .wrap {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(560px, 1.35fr) minmax(320px, 0.75fr);
   gap: 16px;
   align-items: start;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .wrap {
     grid-template-columns: 1fr;
   }
@@ -69,7 +75,7 @@
 }
 
 .scoreInput {
-  width: 80px;
+  width: 88px;
   padding: 6px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
@@ -88,6 +94,75 @@
   top: 1rem;
   max-height: calc(100vh - 120px);
   overflow: auto;
+  min-width: 0;
+}
+
+.examTableWrap {
+  overflow: auto;
+  max-height: calc(100vh - 220px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.examTable {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+}
+
+.examTable th,
+.examTable td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e8edf3;
+  text-align: left;
+  vertical-align: top;
+  font-size: 0.8rem;
+}
+
+.examTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f4f6f9;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.examRow {
+  cursor: pointer;
+}
+
+.examRow:hover td,
+.examRow:focus-visible td {
+  background: #f8fafc;
+}
+
+.examRow:focus-visible {
+  outline: none;
+}
+
+.examRowActive td {
+  background: #eff6ff;
+}
+
+.examName {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.examCode {
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 0.74rem;
+}
+
+.pager {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .sideTitle {
@@ -191,4 +266,66 @@
   color: #9a3412;
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal {
+  width: min(420px, 100%);
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.22);
+  padding: 18px 18px 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+
+.modalHint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.modalField {
+  display: grid;
+  gap: 4px;
+}
+
+.modalLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.modalInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #d0d5dd;
+  font: inherit;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }

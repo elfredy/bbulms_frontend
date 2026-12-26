@@ -7,7 +7,8 @@ import styles from "./ExamSheetReport.module.css";
 
 type Item = {
   full_name: string;
-  payment_mark: string;
+  enter_code?: string;
+  payment_mark?: string;
   before_point: string;
   exam_point: string;
   total_point: string;
@@ -25,6 +26,7 @@ type Stats = {
   barred: number;
   absent: number;
   expelled: number;
+  cancelled?: number;
 };
 
 type Sheet = {
@@ -37,6 +39,7 @@ type Sheet = {
   speciality_name: string;
   subject_code: string;
   subject_name: string;
+  grader_name?: string;
   education_lang_name: string;
   study_year: string;
   education_type_name: string;
@@ -77,7 +80,7 @@ export function ExamSheetDetailClient({
   useEffect(() => {
     const style = document.createElement("style");
     style.setAttribute("data-exam-sheet-print", "1");
-    style.textContent = "@page { size: A4 landscape; margin: 8mm; } @media print { .exam-sheet-no-print { display: none !important; } }";
+    style.textContent = "@page { size: A4 portrait; margin: 8mm; } @media print { .exam-sheet-no-print { display: none !important; } }";
     document.head.appendChild(style);
     return () => style.remove();
   }, []);
@@ -172,7 +175,10 @@ export function ExamSheetDetailClient({
                   <b>Fənnin adı:</b> {sheet.subject_name}
                 </p>
                 <p>
-                  <b>İmtahan götürən:</b> ________________________________________________
+                  <b>İmtahan götürən:</b>{" "}
+                  {sheet.grader_name?.trim()
+                    ? sheet.grader_name
+                    : "______________________________"}
                 </p>
                 <p>
                   <b>Tarix:</b> {sheet.exam_date || "—"}
@@ -204,12 +210,11 @@ export function ExamSheetDetailClient({
                 <tr>
                   <th>№</th>
                   <th>Tələbənin soyadı, adı və atasının adı</th>
-                  <th>D/Ö</th>
+                  <th>Şifrə</th>
                   <th>Semestr ərzində topladığı bal</th>
                   <th>İmtahanda topladığı bal</th>
                   <th>Ümumi bal</th>
                   <th>Balın hərfi işarəsi</th>
-                  <th className={styles.sign}>İmtahan qəbul edənin imzası</th>
                 </tr>
               </thead>
               <tbody>
@@ -217,12 +222,11 @@ export function ExamSheetDetailClient({
                   <tr key={`${row.full_name}-${index}`}>
                     <td className={styles.center}>{index + 1}</td>
                     <td>{row.full_name}</td>
-                    <td className={styles.center}>{row.payment_mark}</td>
+                    <td className={styles.center}>{row.enter_code || ""}</td>
                     <td className={styles.center}>{row.before_point}</td>
                     <td className={styles.center}>{row.exam_point}</td>
                     <td className={styles.center}>{row.total_point}</td>
                     <td className={styles.center}>{row.letter}</td>
-                    <td />
                   </tr>
                 ))}
               </tbody>
@@ -238,9 +242,8 @@ export function ExamSheetDetailClient({
                   <p>51-dən aşağı (F): {stats.F}</p>
                 </div>
                 <div>
-                  <p>Buraxılmadı: {stats.barred}</p>
                   <p>Gəlmədi: {stats.absent}</p>
-                  <p>Qovuldu: {stats.expelled}</p>
+                  <p>Ləğv edildi: {stats.cancelled ?? (stats.barred || 0) + (stats.expelled || 0)}</p>
                 </div>
                 <div>
                   <p>Dekan _______________</p>

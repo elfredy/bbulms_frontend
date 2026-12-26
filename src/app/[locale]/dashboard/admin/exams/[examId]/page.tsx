@@ -23,7 +23,7 @@ export default async function AdminExamDetailPage({ params }: Props) {
           <h1 className={styles.title}>İmtahan detal</h1>
           <p className={styles.meta}>
             Şifrələmə, eksport və silmə bu səhifədədir.
-            {me.is_superadmin ? " Superadmin ad ilə də bal yaza bilər (0–50 və ya «gəlmədi»)." : ""}
+            {me.is_superadmin ? " Superadmin ad ilə də bal yaza bilər (0–50, «gəlmədi» və ya «ləğv edildi»)." : ""}
           </p>
         </div>
       </header>
