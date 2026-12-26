@@ -310,9 +310,8 @@ export function ExamGradeDetailClient({ locale, examId }: { locale: string; exam
         else setError(detail);
         return;
       }
-      const data = await res.json();
-      setMeta((prev) => (prev ? { ...prev, confirmed: true } : prev));
-      setOkMsg(`${data.saved || 0} bal təsdiqləndi`);
+      router.push(listHref);
+      return;
     } catch {
       setError("Təsdiq alınmadı");
     } finally {

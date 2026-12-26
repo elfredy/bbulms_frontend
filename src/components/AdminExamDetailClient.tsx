@@ -196,21 +196,8 @@ export function AdminExamDetailClient({
         }
         return;
       }
-      const data = await res.json();
-      const savedPrefix = String(data.code_prefix || prefix);
-      setCodePrefix(savedPrefix);
-      setStudents((prev) =>
-        prev.map((s) => {
-          const number = (codeNumbers[s.student_id] ?? "").trim();
-          return {
-            ...s,
-            code_prefix: savedPrefix,
-            code_number: number,
-            enter_code: number ? `${savedPrefix}${number}` : "",
-          };
-        }),
-      );
-      setOkMsg(`${data.saved || 0} şifrə yadda saxlandı`);
+      router.push(listHref);
+      return;
     } catch {
       setError("Şifrələr saxlanılmadı");
     } finally {
