@@ -41,6 +41,8 @@ export function ExamGraderReportClient({
   const [lookups, setLookups] = useState<Lookups | null>(null);
   const [yearId, setYearId] = useState(initial.yearId);
   const [semesterId, setSemesterId] = useState(initial.semesterId);
+  const [finDraft, setFinDraft] = useState("");
+  const [fin, setFin] = useState("");
   const [data, setData] = useState<ReportData | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -70,8 +72,9 @@ export function ExamGraderReportClient({
     const params = new URLSearchParams();
     if (yearId) params.set("education_year_id", yearId);
     if (semesterId) params.set("semester_id", semesterId);
+    if (fin) params.set("fin", fin);
     return params.toString();
-  }, [yearId, semesterId]);
+  }, [yearId, semesterId, fin]);
 
   const loadReport = useCallback(async () => {
     setBusy(true);
@@ -123,6 +126,12 @@ export function ExamGraderReportClient({
     }
   }
 
+  const applyFin = () => {
+    const next = finDraft.trim().toUpperCase();
+    if (next !== fin) setFin(next);
+    else void loadReport();
+  };
+
   const items = data?.items ?? [];
 
   return (
@@ -150,8 +159,26 @@ export function ExamGraderReportClient({
             ))}
           </select>
         </label>
+        <label className={styles.field}>
+          <span className={styles.label}>FİN</span>
+          <input
+            className={styles.input}
+            value={finDraft}
+            placeholder="FİN üzrə axtar"
+            autoCapitalize="characters"
+            onChange={(e) => setFinDraft(e.target.value.toUpperCase())}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") applyFin();
+            }}
+          />
+        </label>
         <div className={styles.actions}>
-          <button type="button" className={styles.btnPrimary} disabled={busy} onClick={() => void loadReport()}>
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            disabled={busy}
+            onClick={() => applyFin()}
+          >
             {busy ? "Yüklənir…" : "Göstər"}
           </button>
           <button type="button" className={styles.btn} disabled={exporting || !data} onClick={() => void exportExcel()}>

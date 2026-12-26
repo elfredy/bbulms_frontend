@@ -48,7 +48,8 @@
   color: var(--muted);
 }
 
-.select {
+.select,
+.input {
   box-sizing: border-box;
   width: 100%;
   min-height: 40px;
