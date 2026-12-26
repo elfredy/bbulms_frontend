@@ -565,6 +565,7 @@ export function JournalClient({
         imtahana_qederki_bal: number;
         imtahan: number;
         yekun_bal: number;
+        letter?: string | null;
       }
     >
   >({});
@@ -1063,6 +1064,7 @@ export function JournalClient({
           imtahana_qederki_bal: Number(r.imtahana_qederki_bal) || 0,
           imtahan: Number(r.imtahan) || 0,
           yekun_bal: Number(r.yekun_bal) || 0,
+          letter: r.letter || "",
         };
       }
       setResultByStudentId(map);
@@ -2315,6 +2317,7 @@ export function JournalClient({
                   <th className={styles.th}>İmtahana qədər</th>
                   <th className={styles.th}>İmtahan</th>
                   <th className={styles.th}>Yekun</th>
+                  <th className={styles.th}>Qiymət</th>
                 </tr>
               </thead>
               <tbody>
@@ -2327,6 +2330,7 @@ export function JournalClient({
                     imtahana_qederki_bal: 0,
                     imtahan: 0,
                     yekun_bal: 0,
+                    letter: "",
                   };
                   return (
                     <tr key={s.student_id} className={styles.row}>
@@ -2340,6 +2344,7 @@ export function JournalClient({
                       <td className={`${styles.td} ${styles.tdCell}`}>{r.imtahana_qederki_bal.toFixed(2).replace(/\.00$/, "")}</td>
                       <td className={`${styles.td} ${styles.tdCell}`}>{r.imtahan.toFixed(2).replace(/\.00$/, "")}</td>
                       <td className={`${styles.td} ${styles.tdCell}`}>{r.yekun_bal.toFixed(2).replace(/\.00$/, "")}</td>
+                      <td className={`${styles.td} ${styles.tdCell}`}>{r.letter || "—"}</td>
                     </tr>
                   );
                 })}

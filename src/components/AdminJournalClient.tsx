@@ -59,6 +59,7 @@ type SummaryRow = {
   tekrar_imtahan: number;
   yekun_bal: number;
   yekun_bal_status: number;
+  letter?: string | null;
   exam_barred?: boolean;
 };
 type EvalView = "exam" | "referat" | "colloquium" | "journal" | "summary";
@@ -82,6 +83,7 @@ const EMPTY_SUMMARY: SummaryRow = {
   tekrar_imtahan: 0,
   yekun_bal: 0,
   yekun_bal_status: 0,
+  letter: "",
 };
 type Grid = {
   course: {
@@ -848,6 +850,7 @@ export function AdminJournalClient({
                       <>
                         <th className={`${styles.th} ${styles.scoreCol}`}>Yekun bal</th>
                         <th className={`${styles.th} ${styles.scoreCol}`}>Yekun bal status</th>
+                        <th className={`${styles.th} ${styles.scoreCol}`}>Qiymət</th>
                       </>
                     ) : null}
                   </tr>
@@ -855,7 +858,7 @@ export function AdminJournalClient({
                 <tbody>
                   {visibleStudents.length === 0 ? (
                     <tr>
-                      <td className={`${styles.td} ${styles.nameCol}`} colSpan={evalView === "summary" ? 10 : 3}>
+                      <td className={`${styles.td} ${styles.nameCol}`} colSpan={evalView === "summary" ? 11 : 3}>
                         Bu fənn qrupunda{halfFilter ? " bu yarımqrup üçün" : ""} tələbə yoxdur.
                       </td>
                     </tr>
@@ -889,6 +892,7 @@ export function AdminJournalClient({
                             <>
                               <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.yekun_bal)}</td>
                               <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.yekun_bal_status)}</td>
+                              <td className={`${styles.td} ${styles.scoreCol}`}>{r.letter || "—"}</td>
                             </>
                           ) : null}
                         </tr>

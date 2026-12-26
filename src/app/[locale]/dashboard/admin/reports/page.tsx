@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ExamAdmissionReportClient } from "@/components/ExamAdmissionReportClient";
 import { ExamGraderReportClient } from "@/components/ExamGraderReportClient";
 import { ExamSheetReportClient } from "@/components/ExamSheetReportClient";
 import { SessionFinalReportClient } from "@/components/SessionFinalReportClient";
@@ -26,7 +27,8 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
   if (!canAccessAdminPath(me, "reports")) redirect(`/${locale}/dashboard`);
 
   const tabRaw = one(sp.tab);
-  const tab = tabRaw === "session" ? "session" : tabRaw === "graders" ? "graders" : "exam";
+  const tab =
+    tabRaw === "session" ? "session" : tabRaw === "graders" ? "graders" : tabRaw === "admission" ? "admission" : "exam";
   const filters = {
     facultyId: one(sp.faculty_id),
     yearId: one(sp.education_year_id),
@@ -44,7 +46,9 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
               ? "Akademik qrup üzrə sessiya yekun bal matrisi. Excel export mümkündür."
               : tab === "graders"
                 ? "FİN üzrə: hansı müəllim neçə imtahan yoxlayıb. Excel export mümkündür."
-                : "İmtahanı seçin. Vərəq açılır, oradan çap və PDF almaq olur."}
+                : tab === "admission"
+                  ? "Qrup və fənlər üzrə imtahana buraxılış. Q.b. limiti keçilibsə «buraxılmır», əks halda ✓."
+                  : "İmtahanı seçin. Vərəq açılır, oradan çap və PDF almaq olur."}
           </p>
         </div>
       </header>
@@ -55,6 +59,12 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
             href={`/${locale}/dashboard/admin/reports`}
           >
             İmtahan vərəqi
+          </a>
+          <a
+            className={`${reportTabs.tab} ${tab === "admission" ? reportTabs.tabActive : ""}`}
+            href={`/${locale}/dashboard/admin/reports?tab=admission`}
+          >
+            İmtahana qədərki hesabat
           </a>
           <a
             className={`${reportTabs.tab} ${tab === "session" ? reportTabs.tabActive : ""}`}
@@ -71,6 +81,8 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
         </div>
         {tab === "session" ? (
           <SessionFinalReportClient initial={filters} />
+        ) : tab === "admission" ? (
+          <ExamAdmissionReportClient initial={filters} />
         ) : tab === "graders" ? (
           <ExamGraderReportClient initial={{ yearId: filters.yearId, semesterId: filters.semesterId }} />
         ) : (

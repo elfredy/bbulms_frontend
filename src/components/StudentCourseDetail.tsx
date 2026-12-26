@@ -72,6 +72,7 @@ export function StudentCourseDetailView({ data, locale }: { data: Detail; locale
     { label: "İmtahana qədərki yekun bal", value: data.before_point },
     { label: "İmtahan balı", value: data.exam_point },
     { label: "Yekun bal", value: data.end_point },
+    { label: "Qiymət", value: data.letter },
   ].filter((item) => String(item.value ?? "").trim());
 
   return (

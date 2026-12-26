@@ -34,6 +34,7 @@ function ScoreLine({ c }: { c: StudentCourseItem }) {
       {hasText(c.before_point) ? <>İmtahana qədər: <strong>{c.before_point}</strong></> : null}
       {hasText(c.exam_point) ? <> · İmtahan: <strong>{c.exam_point}</strong></> : null}
       {hasText(c.end_point) ? <> · Yekun: <strong>{c.end_point}</strong></> : null}
+      {hasText(c.letter) ? <> · <strong>{c.letter}</strong></> : null}
       {c.is_final ? null : " (cari)"}
     </p>
   );

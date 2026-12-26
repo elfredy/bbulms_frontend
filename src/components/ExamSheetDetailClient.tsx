@@ -239,7 +239,7 @@ export function ExamSheetDetailClient({
                   <p>71-80 (C): {stats.C}</p>
                   <p>61-70 (D): {stats.D}</p>
                   <p>51-60 (E): {stats.E}</p>
-                  <p>51-dən aşağı (F): {stats.F}</p>
+                  <p>F (51-dən aşağı və ya imtahan 17-dən az): {stats.F}</p>
                 </div>
                 <div>
                   <p>Gəlmədi: {stats.absent}</p>

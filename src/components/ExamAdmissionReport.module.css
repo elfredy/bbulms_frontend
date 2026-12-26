@@ -1,0 +1,33 @@
+th.subjectHead,
+td.subjectHead {
+  min-width: 92px;
+  max-width: none;
+}
+
+td.writeCell {
+  min-width: 92px;
+  height: 42px;
+  padding: 6px 8px 6px 12px;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.done {
+  color: #166534;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.barred {
+  color: #9a3412;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media print {
+  td.writeCell {
+    min-width: 28mm;
+    height: 12mm;
+  }
+}

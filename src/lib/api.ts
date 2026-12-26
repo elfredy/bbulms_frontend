@@ -361,6 +361,7 @@ export type StudentCourseItem = {
   before_point?: string | null;
   exam_point?: string | null;
   end_point?: string | null;
+  letter?: string | null;
   credit?: string | null;
   /** true: jurnal bağlanıb (rəsmi ballar); false: cari hesab */
   is_final?: boolean;
@@ -428,6 +429,7 @@ export type StudentCourseDetail = {
   before_point: string | null;
   exam_point: string | null;
   end_point: string | null;
+  letter?: string | null;
   is_final?: boolean;
   davamiyyet?: string | null;
   aktivlik?: string | null;
@@ -619,6 +621,7 @@ export type JournalResultItem = {
   imtahana_qederki_bal: number;
   imtahan: number;
   yekun_bal: number;
+  letter?: string | null;
 };
 
 export type JournalResultResponse = {
