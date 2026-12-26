@@ -113,6 +113,8 @@ const ADMIN_ATTENDANCE_OPTIONS: { value: string; label: string }[] = [
   { value: "q.iş", label: "q.iş" },
   { value: "ü.z", label: "ü.z" },
 ];
+const ADMIN_GRADE_OPTIONS = Array.from({ length: 11 }, (_, n) => String(n));
+const ADMIN_EXERCISE_OPTIONS = Array.from({ length: 16 }, (_, n) => String(n));
 
 function isQb(raw: string | null | undefined): boolean {
   const s = String(raw ?? "").trim().toLowerCase().replace(/\s+/g, "");
@@ -124,12 +126,12 @@ function isUzQb(raw: string | null | undefined): boolean {
   return s === "ü/qb" || s === "u/qb";
 }
 
-/** Boş və ya davamiyyət kodu — admin select ilə redaktə olunur; rəqəm qiymət toxunulmur. */
-function isEditableAttendanceDisplay(raw: string | null | undefined): boolean {
-  const v = String(raw ?? "").trim();
-  if (!v) return true;
-  const s = v.toLowerCase().replace(/\s+/g, "");
-  return ATTENDANCE_CODES.has(s) || ATTENDANCE_CODES.has(v.toLowerCase());
+function journalSelectValue(raw: string): string {
+  const v = raw.trim();
+  if (!v) return "";
+  if (isUzQb(v)) return "ü/qb";
+  if (isQb(v)) return "q.b";
+  return v;
 }
 
 function fmtFixed2(n: number): string {
@@ -224,7 +226,7 @@ export function AdminJournalClient({
   canUzQb?: boolean;
   /** edu.journal: təsdiq qaldırma, slot silmə, jurnal aktivləşdirmə/açma. Tyutor üçün false (yalnız baxış). */
   canManage?: boolean;
-  /** journal.attendance_edit (yalnız ADMIN, SUPERADMIN): davamiyyət (qaib) hüceyrəsini dəyişmək. */
+  /** journal.attendance_edit (ADMIN, SUPERADMIN): davamiyyət və qiymət hüceyrəsini dəyişmək. */
   canEditAttendance?: boolean;
 }) {
   const [lookups, setLookups] = useState<{
@@ -244,6 +246,7 @@ export function AdminJournalClient({
   const [groups, setGroups] = useState<Opt[]>([]);
   const [courses, setCourses] = useState<CourseOpt[]>([]);
   const [courseId, setCourseId] = useState(initialCourseId ?? "");
+  const [courseQuery, setCourseQuery] = useState("");
   const [focusMeetingId, setFocusMeetingId] = useState(initialMeetingId ?? "");
   const [grid, setGrid] = useState<Grid | null>(null);
   const [windowStart, setWindowStart] = useState(0);
@@ -263,13 +266,10 @@ export function AdminJournalClient({
         setLookups(data);
         const year = data.years?.find((y: Opt) => y.id === data.current_year_id) ?? data.years?.[0];
         const sem = data.semesters?.find((s: Opt) => (s.code || "").toUpperCase() === "PY") ?? data.semesters?.[0];
-        const fac =
-          data.faculties?.find((f: Opt) => (f.name_az || "").toLowerCase().includes("biznes")) ?? data.faculties?.[0];
         const ctype =
           data.course_types?.find((t: Opt) => (t.name_az || "").toLowerCase().includes("əsas")) ?? data.course_types?.[0];
         if (year?.id) setYearId(year.id);
         if (sem?.id) setSemesterId(sem.id);
-        if (fac?.id) setFacultyId(fac.id);
         if (ctype?.id) setCourseTypeId(ctype.id);
       })
       .catch(() => {
@@ -317,11 +317,18 @@ export function AdminJournalClient({
     }
     const params = new URLSearchParams();
     params.set("education_year_id", yearId);
-    if (facultyId) params.set("faculty_id", facultyId);
-    if (specialtyId) params.set("specialty_id", specialtyId);
+    params.set("limit", "5000");
     if (semesterId) params.set("semester_id", semesterId);
     if (courseTypeId) params.set("course_type_id", courseTypeId);
-    if (groupId) params.set("education_group_id", groupId);
+    const searching = courseQuery.trim();
+    if (searching) {
+      // Kod axtarışı fakültə / ixtisas / qrup seçilməsə də bütün fənn qruplarında işləsin.
+      params.set("q", searching);
+    } else {
+      if (facultyId) params.set("faculty_id", facultyId);
+      if (specialtyId) params.set("specialty_id", specialtyId);
+      if (groupId) params.set("education_group_id", groupId);
+    }
     let alive = true;
     fetch(`/api/admin/journal/courses?${params}`, { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -333,7 +340,7 @@ export function AdminJournalClient({
     return () => {
       alive = false;
     };
-  }, [facultyId, specialtyId, yearId, semesterId, courseTypeId, groupId]);
+  }, [facultyId, specialtyId, yearId, semesterId, courseTypeId, groupId, courseQuery]);
 
   const loadGrid = useCallback(async (id: string, meetingId?: string) => {
     if (!id) {
@@ -523,7 +530,13 @@ export function AdminJournalClient({
         setError(typeof data?.detail === "string" ? data.detail : "Davamiyyət saxlanmadı");
         return;
       }
-      setOkMsg(nextValue === "ü/qb" ? "ü/qb yazıldı (davamiyyət ortalamasına təsir etmir)." : "Davamiyyət yeniləndi.");
+      setOkMsg(
+        nextValue === "ü/qb"
+          ? "ü/qb yazıldı (davamiyyət ortalamasına təsir etmir)."
+          : parseNum(nextValue) != null
+            ? "Qiymət yeniləndi."
+            : "Davamiyyət yeniləndi.",
+      );
       await loadGrid(courseId, focusMeetingId || undefined);
     } catch {
       setError("Davamiyyət saxlanmadı");
@@ -566,32 +579,65 @@ export function AdminJournalClient({
     }
   }
 
-  async function deleteEmptyMeeting(meetingId: string) {
+  async function deleteMeeting(meeting: Meeting) {
     if (!courseId) return;
-    if (!window.confirm("Bu boş dərs slotu silinsin? (Jurnalda qiymət yoxdur)")) return;
+    const confirmed = Boolean(meeting.confirmed) || String(meeting.point_status ?? "") === STATUS_CONFIRMED;
+    const filled = Boolean(meeting.has_marks);
+    const warning = confirmed
+      ? "Bu dərs təsdiqlənib. Slot silinsin? Təsdiq və yazılmış qiymətlər jurnaldan çıxacaq."
+      : filled
+        ? "Bu dərsdə qiymət var. Slot silinsin? Yazılmış qiymətlər jurnaldan çıxacaq."
+        : "Bu boş dərs slotu silinsin? (Jurnalda qiymət yoxdur)";
+    if (!window.confirm(warning)) return;
     setBusy(true);
     setError(null);
     setOkMsg(null);
     try {
-      const res = await fetch(`/api/admin/courses/${encodeURIComponent(courseId)}/meetings/deactivate`, {
+      const res = await fetch(`/api/admin/journal/courses/${encodeURIComponent(courseId)}/meetings/delete`, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ meeting_ids: [meetingId], allow_with_journal: false }),
+        body: JSON.stringify({
+          meeting_ids: [meeting.course_meeting_id],
+          allow_with_marks: filled || confirmed,
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         setError(typeof data?.detail === "string" ? data.detail : "Slot silinmədi");
         return;
       }
-      const n = Number(data?.deactivated_count ?? 0);
-      const skipped = Number(data?.skipped_journal_count ?? 0);
-      if (n < 1) {
-        setError(skipped > 0 ? "Bu dərsdə qiymət var — silinmədi" : "Slot silinmədi");
+      setOkMsg(filled || confirmed ? "Dərs slotu və qiymətləri silindi." : "Boş dərs slotu silindi.");
+      await loadGrid(courseId, focusMeetingId || undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveExerciseScore(exerciseId: string, studentId: string, nextValue: string) {
+    if (!courseId) return;
+    setBusy(true);
+    setError(null);
+    setOkMsg(null);
+    try {
+      const res = await fetch(
+        `/api/admin/journal/courses/${encodeURIComponent(courseId)}/exercises/${encodeURIComponent(exerciseId)}/score`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ student_id: studentId, value: nextValue || null }),
+        },
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(typeof data?.detail === "string" ? data.detail : "Qiymət saxlanmadı");
         return;
       }
-      setOkMsg("Boş dərs slotu silindi.");
+      setOkMsg("Qiymət yeniləndi.");
       await loadGrid(courseId, focusMeetingId || undefined);
+    } catch {
+      setError("Qiymət saxlanmadı");
     } finally {
       setBusy(false);
     }
@@ -612,11 +658,11 @@ export function AdminJournalClient({
     setError(null);
     setOkMsg(null);
     try {
-      const res = await fetch(`/api/admin/courses/${encodeURIComponent(courseId)}/meetings/deactivate`, {
+      const res = await fetch(`/api/admin/journal/courses/${encodeURIComponent(courseId)}/meetings/delete`, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ meeting_ids: emptyIds, allow_with_journal: false }),
+        body: JSON.stringify({ meeting_ids: emptyIds, allow_with_marks: false }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -950,13 +996,13 @@ export function AdminJournalClient({
                         <span className={styles.headStatus}>
                           {confirmed ? "Təsdiq olunub" : empty ? "Boş slot" : closed ? "Bağlı" : " "}
                         </span>
-                        {empty && canManage ? (
+                        {canManage ? (
                           <button
                             type="button"
                             className={styles.deleteSlotBtn}
                             disabled={busy}
-                            title="Boş dərs slotunu sil"
-                            onClick={() => void deleteEmptyMeeting(m.course_meeting_id)}
+                            title={empty ? "Boş dərs slotunu sil" : "Dolu və ya təsdiqlənmiş slotu sil"}
+                            onClick={() => void deleteMeeting(m)}
                           >
                             Slotu sil
                           </button>
@@ -1051,20 +1097,18 @@ export function AdminJournalClient({
                       {evalView === "journal"
                         ? windowMeetings.map((m) => {
                         const value = displayValue(s.student_id, m.course_meeting_id);
+                        const selectValue = journalSelectValue(value);
                         // ü/qb yalnız canUzQb olanlar dəyişə bilər; yazılmış ü/qb digərlərində yalnız oxunur.
-                        const editable = canEditAttendance && isEditableAttendanceDisplay(value) && (canUzQb || !isUzQb(value));
+                        const editable = canEditAttendance && (canUzQb || !isUzQb(value));
+                        const gradeMissing = selectValue !== "" && !ADMIN_ATTENDANCE_OPTIONS.some((o) => o.value === selectValue) && !ADMIN_GRADE_OPTIONS.includes(selectValue);
                         return (
                           <td key={m.course_meeting_id} className={styles.td}>
                             {editable ? (
                               <select
                                 className={`${styles.cellSelect} ${cellTone(value)}`}
-                                value={isUzQb(value) ? "ü/qb" : value}
+                                value={selectValue}
                                 disabled={busy || !evaAttendance[0]}
-                                title={
-                                  !evaAttendance[0]
-                                    ? "EVA_01 tapılmadı"
-                                    : "Admin davamiyyət (ü/qb ortalamaya təsir etmir)"
-                                }
+                                title="Admin davamiyyət və qiymət"
                                 onChange={(e) => void saveAttendance(m.course_meeting_id, s.student_id, e.target.value)}
                               >
                                 {ADMIN_ATTENDANCE_OPTIONS.filter((o) => canUzQb || !isUzQb(o.value)).map((o) => (
@@ -1072,6 +1116,12 @@ export function AdminJournalClient({
                                     {o.label}
                                   </option>
                                 ))}
+                                {ADMIN_GRADE_OPTIONS.map((grade) => (
+                                  <option key={grade} value={grade}>
+                                    {grade}
+                                  </option>
+                                ))}
+                                {gradeMissing ? <option value={selectValue}>{selectValue}</option> : null}
                               </select>
                             ) : (
                               <span className={`${styles.cell} ${cellTone(value)}`}>{value || "—"}</span>
@@ -1085,9 +1135,28 @@ export function AdminJournalClient({
                       ) : null}
                       {shownExercises.map((ex) => {
                         const value = exerciseValueMap.get(`${ex.course_execises_id}:${s.student_id}`) ?? "";
+                        const exerciseMissing = value !== "" && !ADMIN_EXERCISE_OPTIONS.includes(value);
                         return (
                           <td key={ex.course_execises_id} className={`${styles.td} ${styles.exCol}`}>
-                            <span className={`${styles.cell} ${value ? styles.cellNeutral : styles.cellEmpty}`}>{value || "—"}</span>
+                            {canEditAttendance ? (
+                              <select
+                                className={`${styles.cellSelect} ${value ? styles.cellNeutral : styles.cellEmpty}`}
+                                value={value}
+                                disabled={busy}
+                                title="Kollokvium/referat qiyməti"
+                                onChange={(e) => void saveExerciseScore(ex.course_execises_id, s.student_id, e.target.value)}
+                              >
+                                <option value="">—</option>
+                                {ADMIN_EXERCISE_OPTIONS.map((grade) => (
+                                  <option key={grade} value={grade}>
+                                    {grade}
+                                  </option>
+                                ))}
+                                {exerciseMissing ? <option value={value}>{value}</option> : null}
+                              </select>
+                            ) : (
+                              <span className={`${styles.cell} ${value ? styles.cellNeutral : styles.cellEmpty}`}>{value || "—"}</span>
+                            )}
                           </td>
                         );
                       })}
@@ -1180,6 +1249,7 @@ export function AdminJournalClient({
             searchPlaceholder="Kod və ya fənn axtar…"
             options={courseOptions.map((c) => ({ id: c.id, label: courseLabel(c) }))}
             emptyText="Fənn qrupu tapılmadı"
+            onQueryChange={setCourseQuery}
           />
         </label>
         {halfOptions.length > 0 ? (

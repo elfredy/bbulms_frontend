@@ -49,10 +49,13 @@ export function SearchableSelect({
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("az");
     if (!q) return options;
+    const folded = q.replace(/[\s/_.-]+/g, "");
     return options.filter((o) => {
       const label = o.label.toLocaleLowerCase("az");
       const id = o.id.toLocaleLowerCase("az");
-      return label.includes(q) || id.includes(q);
+      if (label.includes(q) || id.includes(q)) return true;
+      if (folded.length < 2) return false;
+      return label.replace(/[\s/_.-]+/g, "").includes(folded) || id.replace(/[\s/_.-]+/g, "").includes(folded);
     });
   }, [options, query]);
 
@@ -100,6 +103,11 @@ export function SearchableSelect({
       window.removeEventListener("resize", onScroll);
     };
   }, [open, compact]);
+
+  useEffect(() => {
+    if (open) return;
+    onQueryChangeRef.current?.("");
+  }, [open]);
 
   useEffect(() => {
     if (!open || !onQueryChangeRef.current) return;

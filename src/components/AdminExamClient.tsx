@@ -7,7 +7,7 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 
 import styles from "./AdminExam.module.css";
 
-type Opt = { id: string; name_az?: string | null; code?: string | null; name?: string | null };
+type Opt = { id: string; name_az?: string | null; code?: string | null; name?: string | null; faculty_id?: string | null };
 
 type ExamRow = {
   id: string;
@@ -43,6 +43,7 @@ type Lookups = {
   int_exam_types: Opt[];
   rooms: Opt[];
   faculties: Opt[];
+  specialties: Opt[];
   years: Opt[];
   semesters: Opt[];
   defaults: { type_id: string; int_exam_type: string; repetition: number };
@@ -101,9 +102,11 @@ export function AdminExamClient({ locale }: { locale: string }) {
 
   const [cTypeId, setCTypeId] = useState("");
   const [cFacultyId, setCFacultyId] = useState("");
+  const [cSpecialtyId, setCSpecialtyId] = useState("");
   const [cYearId, setCYearId] = useState("");
   const [cSemesterId, setCSemesterId] = useState("");
   const [cCourseId, setCCourseId] = useState("");
+  const [courseQuery, setCourseQuery] = useState("");
   const [cRoomId, setCRoomId] = useState("");
   const [cIntType, setCIntType] = useState("");
   const [cRepetition, setCRepetition] = useState("0");
@@ -112,6 +115,7 @@ export function AdminExamClient({ locale }: { locale: string }) {
   const [cEndTime, setCEndTime] = useState("00:00");
   const [cDuration, setCDuration] = useState("0");
   const [courses, setCourses] = useState<CourseOpt[]>([]);
+  const [pickedCourse, setPickedCourse] = useState<CourseOpt | null>(null);
   const [courseStudents, setCourseStudents] = useState<StudentOpt[]>([]);
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -186,10 +190,16 @@ export function AdminExamClient({ locale }: { locale: string }) {
     let alive = true;
     (async () => {
       const params = new URLSearchParams();
-      if (cFacultyId) params.set("faculty_id", cFacultyId);
       if (cYearId) params.set("education_year_id", cYearId);
       if (cSemesterId) params.set("semester_id", cSemesterId);
-      params.set("limit", "200");
+      params.set("limit", "5000");
+      const searching = courseQuery.trim();
+      if (searching) {
+        params.set("q", searching);
+      } else {
+        if (cFacultyId) params.set("faculty_id", cFacultyId);
+        if (cSpecialtyId) params.set("specialty_id", cSpecialtyId);
+      }
       const res = await fetch(`/api/admin/exams/courses?${params}`, { credentials: "include", cache: "no-store" });
       if (!alive) return;
       if (!res.ok) {
@@ -202,7 +212,7 @@ export function AdminExamClient({ locale }: { locale: string }) {
     return () => {
       alive = false;
     };
-  }, [creating, cFacultyId, cYearId, cSemesterId]);
+  }, [creating, cFacultyId, cSpecialtyId, cYearId, cSemesterId, courseQuery]);
 
   useEffect(() => {
     if (!creating || !cCourseId) {
@@ -238,6 +248,8 @@ export function AdminExamClient({ locale }: { locale: string }) {
     setCStartDate(todayDmy());
     setCRepetition("0");
     setCCourseId("");
+    setCSpecialtyId("");
+    setCourseQuery("");
     if (lookups) {
       setCTypeId(lookups.defaults?.type_id || lookups.exam_types[0]?.id || "");
       setCIntType(lookups.defaults?.int_exam_type || lookups.int_exam_types[0]?.id || "");
@@ -299,6 +311,11 @@ export function AdminExamClient({ locale }: { locale: string }) {
     () => (lookups?.faculties || []).map((o) => ({ id: o.id, label: optLabel(o) })),
     [lookups],
   );
+  const specialtyOpts = useMemo(() => {
+    const all = lookups?.specialties || [];
+    const scoped = cFacultyId ? all.filter((s) => s.faculty_id === cFacultyId) : all;
+    return scoped.map((o) => ({ id: o.id, label: optLabel(o) }));
+  }, [lookups, cFacultyId]);
   const yearOpts = useMemo(
     () => (lookups?.years || []).map((o) => ({ id: o.id, label: optLabel(o) })),
     [lookups],
@@ -319,10 +336,13 @@ export function AdminExamClient({ locale }: { locale: string }) {
     () => (lookups?.rooms || []).map((o) => ({ id: o.id, label: optLabel(o) })),
     [lookups],
   );
-  const courseOpts = useMemo(
-    () => courses.map((c) => ({ id: c.id, label: courseLabel(c) })),
-    [courses],
-  );
+  const courseOpts = useMemo(() => {
+    const list = courses.map((c) => ({ id: c.id, label: courseLabel(c) }));
+    if (pickedCourse && pickedCourse.id === cCourseId && !list.some((c) => c.id === cCourseId)) {
+      list.unshift({ id: pickedCourse.id, label: courseLabel(pickedCourse) });
+    }
+    return list;
+  }, [courses, cCourseId, pickedCourse]);
 
   const allSelected = courseStudents.length > 0 && selectedStudents.size === courseStudents.length;
 
@@ -519,8 +539,23 @@ export function AdminExamClient({ locale }: { locale: string }) {
                 options={[{ id: "", label: "Hamısı" }, ...facultyOpts]}
                 onChange={(id) => {
                   setCFacultyId(id);
+                  setCSpecialtyId("");
                   setCCourseId("");
+                  setCourseQuery("");
                 }}
+              />
+            </div>
+            <div className={styles.field}>
+              <span className={styles.label}>İxtisas</span>
+              <SearchableSelect
+                value={cSpecialtyId}
+                options={[{ id: "", label: "Hamısı" }, ...specialtyOpts]}
+                onChange={(id) => {
+                  setCSpecialtyId(id);
+                  setCCourseId("");
+                  setCourseQuery("");
+                }}
+                placeholder="Hamısı"
               />
             </div>
             <div className={styles.field}>
@@ -531,6 +566,7 @@ export function AdminExamClient({ locale }: { locale: string }) {
                 onChange={(id) => {
                   setCYearId(id);
                   setCCourseId("");
+                  setCourseQuery("");
                 }}
               />
             </div>
@@ -542,6 +578,7 @@ export function AdminExamClient({ locale }: { locale: string }) {
                 onChange={(id) => {
                   setCSemesterId(id);
                   setCCourseId("");
+                  setCourseQuery("");
                 }}
               />
             </div>
@@ -550,8 +587,14 @@ export function AdminExamClient({ locale }: { locale: string }) {
               <SearchableSelect
                 value={cCourseId}
                 options={courseOpts}
-                onChange={setCCourseId}
+                onChange={(id) => {
+                  setCCourseId(id);
+                  setPickedCourse(courses.find((c) => c.id === id) ?? null);
+                }}
                 placeholder="Fənn qrupu seçin"
+                searchPlaceholder="Kod və ya fənn axtar…"
+                emptyText="Fənn qrupu tapılmadı"
+                onQueryChange={setCourseQuery}
               />
             </div>
             <div className={styles.field}>
