@@ -879,6 +879,36 @@ export function AdminJournalClient({
     }
   }
 
+  async function exportQbExcel() {
+    if (!courseId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const qs = halfFilter ? `?${new URLSearchParams({ half_group: halfFilter })}` : "";
+      const res = await fetch(`/api/admin/journal/courses/${encodeURIComponent(courseId)}/qb.xlsx${qs}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(typeof data?.detail === "string" ? data.detail : "Excel alınmadı");
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `qb_${(grid?.course?.code || courseId).replace(/[\s/]+/g, "_")}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Excel alınmadı");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function activateJournal() {
     if (!courseId) return;
     if (!window.confirm("Jurnalı aktivləşdirmək istəyirsiniz?")) return;
@@ -1410,6 +1440,16 @@ export function AdminJournalClient({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          className={styles.activate}
+          style={{ background: "#0f766e" }}
+          onClick={() => void exportQbExcel()}
+          disabled={!courseId || busy}
+          title="Tələbə, fənn və q.b cəmi"
+        >
+          Excel export (q.b)
+        </button>
         {canManage ? (
           <>
         <button type="button" className={styles.activate} onClick={() => void activateJournal()} disabled={!courseId || busy}>
