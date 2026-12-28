@@ -25,6 +25,10 @@ type ExamRow = {
   student_count: number;
   education_year_name?: string | null;
   semester_name_az?: string | null;
+  /** Yalnız fənn qrupu rejimi */
+  course_id?: string;
+  repetition?: number;
+  exam_count?: number;
 };
 type Lookups = {
   current_year_id: string | null;
@@ -43,7 +47,17 @@ async function readDetail(res: Response, fallback: string): Promise<string> {
   return fallback;
 }
 
-export function ExamSheetReportClient({ locale, initial }: { locale: string; initial: ReportFilters }) {
+export function ExamSheetReportClient({
+  locale,
+  initial,
+  mode = "exam",
+}: {
+  locale: string;
+  initial: ReportFilters;
+  /** exam: hər imtahan ayrıca; course: fənn qrupunun bütün imtahanları bir vərəqdə */
+  mode?: "exam" | "course";
+}) {
+  const byCourse = mode === "course";
   const router = useRouter();
   const [lookups, setLookups] = useState<Lookups | null>(null);
   const [facultyId, setFacultyId] = useState(initial.facultyId);
@@ -122,7 +136,7 @@ export function ExamSheetReportClient({ locale, initial }: { locale: string; ini
       if (q.trim()) params.set("q", q.trim());
       params.set("page", "1");
       params.set("page_size", "100");
-      const res = await fetch(`/api/admin/exams?${params}`, { credentials: "include", cache: "no-store" });
+      const res = await fetch(`/api/admin/exams${byCourse ? "/course-sheets" : ""}?${params}`, { credentials: "include", cache: "no-store" });
       if (!res.ok) {
         setError(await readDetail(res, "İmtahan siyahısı yüklənmədi"));
         setItems([]);
@@ -140,23 +154,29 @@ export function ExamSheetReportClient({ locale, initial }: { locale: string; ini
     } finally {
       setBusy(false);
     }
-  }, [facultyId, yearId, semesterId, groupId, q]);
+  }, [facultyId, yearId, semesterId, groupId, q, byCourse]);
 
   useEffect(() => {
     if (!lookups) return;
     void loadList();
   }, [lookups, loadList]);
 
-  function detailHref(examId: string) {
+  function detailHref(row: ExamRow) {
     const params = new URLSearchParams();
     if (facultyId) params.set("faculty_id", facultyId);
     if (yearId) params.set("education_year_id", yearId);
     if (semesterId) params.set("semester_id", semesterId);
     if (groupId) params.set("education_group_id", groupId);
     if (q.trim()) params.set("q", q.trim());
+    if (byCourse && Number(row.repetition) === 1) params.set("repetition", "1");
     const qs = params.toString();
-    return `/${locale}/dashboard/admin/reports/${encodeURIComponent(examId)}${qs ? `?${qs}` : ""}`;
+    const target = byCourse
+      ? `course/${encodeURIComponent(row.course_id ?? "")}`
+      : encodeURIComponent(row.id);
+    return `/${locale}/dashboard/admin/reports/${target}${qs ? `?${qs}` : ""}`;
   }
+
+  const unit = byCourse ? "fənn qrupu" : "imtahan";
 
   return (
     <div className={styles.page}>
@@ -225,7 +245,7 @@ export function ExamSheetReportClient({ locale, initial }: { locale: string; ini
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.tableCard}>
         <div className={styles.tableMeta}>
-          {busy ? "Yüklənir…" : total > items.length ? `${items.length} / ${total} imtahan` : `${items.length} imtahan`}
+          {busy ? "Yüklənir…" : total > items.length ? `${items.length} / ${total} ${unit}` : `${items.length} ${unit}`}
         </div>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
@@ -253,13 +273,18 @@ export function ExamSheetReportClient({ locale, initial }: { locale: string; ini
               ) : (
                 items.map((row) => {
                   const title = [row.code, row.subject_name_az].filter(Boolean).join(" — ");
-                  const href = detailHref(row.id);
+                  const href = detailHref(row);
                   return (
                     <tr key={row.id} className={styles.row} onClick={() => router.push(href)}>
                       <td className={styles.td} title={title || row.id}>
                         <Link href={href} className={styles.subjectLink} onClick={(e) => e.stopPropagation()}>
                           <div className={styles.subjectName}>{row.subject_name_az || title || row.id}</div>
-                          {row.code ? <div className={styles.subjectCode}>{row.code}</div> : null}
+                          {row.code ? (
+                            <div className={styles.subjectCode}>
+                              {row.code}
+                              {byCourse && (row.exam_count ?? 1) > 1 ? ` · ${row.exam_count} imtahan` : ""}
+                            </div>
+                          ) : null}
                         </Link>
                       </td>
                       <td className={`${styles.td} ${styles.date}`}>{row.start_date || "—"}</td>

@@ -35,6 +35,11 @@
   min-width: 960px;
 }
 
+/* Yalnız 3 sütun: bal və «Sil» düyməsi üfüqi sürüşdürmədən görünsün */
+.examTable {
+  min-width: 480px;
+}
+
 .scoreCol {
   min-width: 88px;
   font-variant-numeric: tabular-nums;
@@ -476,4 +481,44 @@
   margin: 0;
   font-size: 0.78rem;
   color: #15803d;
+}
+
+.examScore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.deleteScoreBtn {
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.deleteScoreBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.orphanBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px;
+  padding: 10px 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-size: 0.82rem;
 }

@@ -31,3 +31,16 @@ td.writeCell {
     height: 12mm;
   }
 }
+
+/* Fənn qrupu filteri üçün əlavə sütun */
+@media (min-width: 1101px) {
+  .filters {
+    grid-template-columns:
+      minmax(130px, 1fr)
+      minmax(110px, 0.6fr)
+      minmax(100px, 0.5fr)
+      minmax(130px, 0.8fr)
+      minmax(200px, 1.5fr)
+      auto;
+  }
+}

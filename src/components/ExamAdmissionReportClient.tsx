@@ -11,8 +11,10 @@ export type AdmissionReportFilters = {
   yearId: string;
   semesterId: string;
   groupId: string;
+  courseId: string;
 };
 
+type CourseOpt = { id: string; code: string | null; subject_name_az: string | null };
 type Opt = { id: string; name_az?: string | null; name?: string | null };
 type Lookups = {
   current_year_id: string | null;
@@ -30,10 +32,13 @@ type Cell = {
 type StudentRow = {
   student_id: string;
   full_name: string;
+  group_name?: string;
   cells: Record<string, Cell>;
 };
 type StatRow = { key: string; label: string; counts: Record<string, number> };
 type ReportData = {
+  course_id?: string | null;
+  course_code?: string;
   education_group_name: string;
   education_year_name: string;
   semester_name: string;
@@ -59,6 +64,8 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
   const [semesterId, setSemesterId] = useState(initial.semesterId);
   const [groupId, setGroupId] = useState(initial.groupId);
   const [groups, setGroups] = useState<Opt[]>([]);
+  const [courseId, setCourseId] = useState(initial.courseId);
+  const [courses, setCourses] = useState<CourseOpt[]>([]);
   const [data, setData] = useState<ReportData | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -100,7 +107,8 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
     params.set("education_year_id", yearId);
     if (facultyId) params.set("faculty_id", facultyId);
     let alive = true;
-    fetch(`/api/admin/session-report/groups?${params}`, { credentials: "include", cache: "no-store" })
+    // Seçilmiş tədris ilində fənni olan bütün qruplar (qəbul ilinə görə yox, yəni bütün kurslar)
+    fetch(`/api/admin/exams/groups?${params}`, { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((payload) => {
         if (!alive) return;
@@ -116,20 +124,49 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
     };
   }, [facultyId, yearId]);
 
+  useEffect(() => {
+    if (!yearId || !semesterId) {
+      setCourses([]);
+      return;
+    }
+    const params = new URLSearchParams({ education_year_id: yearId, semester_id: semesterId });
+    if (facultyId) params.set("faculty_id", facultyId);
+    if (groupId) params.set("education_group_id", groupId);
+    let alive = true;
+    fetch(`/api/admin/exams/courses?${params}`, { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((payload) => {
+        if (!alive) return;
+        const next = (payload?.items ?? []) as CourseOpt[];
+        setCourses(next);
+        setCourseId((prev) => (next.some((c) => c.id === prev) ? prev : ""));
+      })
+      .catch(() => {
+        if (alive) setCourses([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [facultyId, yearId, semesterId, groupId]);
+
+  const canLoad = Boolean(yearId && semesterId && (groupId || courseId));
+
+  const reportParams = useCallback(() => {
+    const params = new URLSearchParams({ education_year_id: yearId, semester_id: semesterId });
+    if (groupId) params.set("education_group_id", groupId);
+    if (courseId) params.set("course_id", courseId);
+    return params;
+  }, [yearId, semesterId, groupId, courseId]);
+
   const loadReport = useCallback(async () => {
-    if (!yearId || !semesterId || !groupId) {
-      setError("Tədris ili, semestr və akademik qrup seçin");
+    if (!canLoad) {
+      setError("Tədris ili, semestr və akademik qrup və ya fənn qrupu seçin");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const params = new URLSearchParams({
-        education_year_id: yearId,
-        semester_id: semesterId,
-        education_group_id: groupId,
-      });
-      const res = await fetch(`/api/admin/exam-admission-report?${params}`, {
+      const res = await fetch(`/api/admin/exam-admission-report?${reportParams()}`, {
         credentials: "include",
         cache: "no-store",
       });
@@ -145,22 +182,17 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
     } finally {
       setBusy(false);
     }
-  }, [yearId, semesterId, groupId]);
+  }, [canLoad, reportParams]);
 
   async function exportExcel() {
-    if (!yearId || !semesterId || !groupId) {
-      setError("Tədris ili, semestr və akademik qrup seçin");
+    if (!canLoad) {
+      setError("Tədris ili, semestr və akademik qrup və ya fənn qrupu seçin");
       return;
     }
     setExporting(true);
     setError(null);
     try {
-      const params = new URLSearchParams({
-        education_year_id: yearId,
-        semester_id: semesterId,
-        education_group_id: groupId,
-      });
-      const res = await fetch(`/api/admin/exam-admission-report/export?${params}`, {
+      const res = await fetch(`/api/admin/exam-admission-report/export?${reportParams()}`, {
         credentials: "include",
         cache: "no-store",
       });
@@ -172,7 +204,7 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `imtahana_qeder_${data?.education_group_name || "qrup"}.xlsx`;
+      a.download = `imtahana_qeder_${(data?.course_code || data?.education_group_name || "qrup").replace(/[\s/]+/g, "_")}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -187,10 +219,11 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
   const subjects = data?.subjects ?? [];
   const students = data?.students ?? [];
   const stats = data?.stats ?? [];
+  const showGroup = Boolean(data?.course_id);
 
   return (
     <div className={layout.page}>
-      <div className={layout.filters}>
+      <div className={`${layout.filters} ${styles.filters}`}>
         <label className={layout.field}>
           <span className={layout.label}>Fakültə</span>
           <select className={layout.select} value={facultyId} onChange={(e) => setFacultyId(e.target.value)}>
@@ -227,20 +260,34 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
           <SearchableSelect
             value={groupId}
             onChange={setGroupId}
-            placeholder="Qrup seçin"
+            placeholder="Hamısı"
             searchPlaceholder="Qrup axtar…"
             options={groups.map((g) => ({ id: g.id, label: g.name_az || g.name || g.id }))}
             emptyText="Qrup tapılmadı"
           />
         </label>
+        <label className={layout.field}>
+          <span className={layout.label}>Fənn qrupu</span>
+          <SearchableSelect
+            value={courseId}
+            onChange={setCourseId}
+            placeholder="Hamısı"
+            searchPlaceholder="Kod və ya fənn axtar…"
+            options={courses.map((c) => ({
+              id: c.id,
+              label: [c.code, c.subject_name_az].filter(Boolean).join(" — ") || c.id,
+            }))}
+            emptyText="Fənn qrupu tapılmadı"
+          />
+        </label>
         <div className={layout.actions}>
-          <button type="button" className={layout.btnPrimary} disabled={busy || !groupId} onClick={() => void loadReport()}>
+          <button type="button" className={layout.btnPrimary} disabled={busy || !canLoad} onClick={() => void loadReport()}>
             {busy ? "Yüklənir…" : "Göstər"}
           </button>
           <button
             type="button"
             className={layout.btn}
-            disabled={exporting || !groupId || !data}
+            disabled={exporting || !canLoad || !data}
             onClick={() => void exportExcel()}
           >
             {exporting ? "Excel…" : "Excel"}
@@ -254,8 +301,8 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
         <div className={layout.tableMeta}>
           <span>
             {data
-              ? `${data.education_group_name || "Qrup"} · ${data.education_year_name || ""} · ${data.semester_name || ""} · ${students.length} tələbə · ${subjects.length} fənn`
-              : "Qrup seçib «Göstər» basın"}
+              ? `${[data.course_code, data.education_group_name].filter(Boolean).join(" · ") || "Qrup"} · ${data.education_year_name || ""} · ${data.semester_name || ""} · ${students.length} tələbə · ${subjects.length} fənn`
+              : "Akademik qrup və ya fənn qrupu seçib «Göstər» basın"}
           </span>
         </div>
         <div className={layout.tableWrap}>
@@ -269,6 +316,7 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
                 <tr>
                   <th className={`${layout.th} ${layout.thSticky}`}>№</th>
                   <th className={`${layout.th} ${layout.thStickyName}`}>Tələbə</th>
+                  {showGroup ? <th className={layout.th}>Qrup</th> : null}
                   {subjects.map((s) => (
                     <th key={s.key} className={`${layout.th} ${layout.thSubject} ${styles.subjectHead}`}>
                       {s.name}
@@ -278,6 +326,7 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
                 <tr className={layout.creditRow}>
                   <td className={`${layout.td} ${layout.tdSticky}`} />
                   <td className={`${layout.td} ${layout.tdStickyName}`}>Kredit</td>
+                  {showGroup ? <td className={layout.td} /> : null}
                   {subjects.map((s) => (
                     <td key={`c-${s.key}`} className={`${layout.td} ${styles.subjectHead}`}>
                       {s.credit ?? "—"}
@@ -290,6 +339,7 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
                   <tr key={st.student_id}>
                     <td className={`${layout.td} ${layout.tdSticky} ${layout.tdNum}`}>{idx + 1}</td>
                     <td className={`${layout.td} ${layout.tdStickyName}`}>{st.full_name}</td>
+                    {showGroup ? <td className={layout.td}>{st.group_name || "—"}</td> : null}
                     {subjects.map((s) => {
                       const cell = st.cells?.[s.key];
                       if (!cell) {
@@ -318,6 +368,7 @@ export function ExamAdmissionReportClient({ initial }: { initial: AdmissionRepor
                   <tr key={row.key}>
                     <td className={`${layout.td} ${layout.tdSticky}`} />
                     <td className={`${layout.td} ${layout.tdStickyName} ${layout.statsLabel}`}>{row.label}</td>
+                    {showGroup ? <td className={layout.td} /> : null}
                     {subjects.map((s) => (
                       <td key={`${row.key}-${s.key}`} className={`${layout.td} ${layout.tdNum}`}>
                         {row.counts?.[s.key] ?? 0}

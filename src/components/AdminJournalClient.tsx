@@ -61,7 +61,14 @@ type SummaryRow = {
   yekun_bal_status: number;
   letter?: string | null;
   exam_barred?: boolean;
+  /** Yazılmış bal olduğu kimi (məs. «Gəlmədi»); boşdursa bal yoxdur */
+  imtahan_text?: string | null;
+  tekrar_text?: string | null;
+  /** Tələbə silinməmiş imtahandadır */
+  exam_active?: boolean;
+  repeat_active?: boolean;
 };
+type ExamScoreKind = "main" | "repeat";
 type EvalView = "exam" | "referat" | "colloquium" | "journal" | "summary";
 
 const EVAL_VIEWS: { id: EvalView; label: string }[] = [
@@ -643,6 +650,75 @@ export function AdminJournalClient({
     }
   }
 
+  async function deleteExamScores(kind: ExamScoreKind, studentIds: string[], message: string, allowActive: boolean) {
+    if (!courseId || studentIds.length < 1) return;
+    if (!window.confirm(message)) return;
+    setBusy(true);
+    setError(null);
+    setOkMsg(null);
+    try {
+      const res = await fetch(`/api/admin/journal/courses/${encodeURIComponent(courseId)}/exam-scores/delete`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_ids: studentIds, kind, allow_active_exam: allowActive }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(typeof data?.detail === "string" ? data.detail : "İmtahan balı silinmədi");
+        return;
+      }
+      setOkMsg(`${Number(data?.deleted_count ?? 0)} tələbənin ${kind === "repeat" ? "təkrar imtahan" : "imtahan"} balı silindi.`);
+      await loadGrid(courseId, focusMeetingId || undefined);
+    } catch {
+      setError("İmtahan balı silinmədi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function deleteOneExamScore(kind: ExamScoreKind, student: Student, row: SummaryRow) {
+    const value = kind === "repeat" ? row.tekrar_text : row.imtahan_text;
+    const active = Boolean(kind === "repeat" ? row.repeat_active : row.exam_active);
+    const label = kind === "repeat" ? "təkrar imtahan" : "imtahan";
+    const warning = active ? " DİQQƏT: bu bal silinməmiş imtahana aiddir." : "";
+    void deleteExamScores(
+      kind,
+      [student.student_id],
+      `${student.person_fullname}: ${label} balı (${value}) silinsin?${warning}`,
+      active,
+    );
+  }
+
+  // Silinmiş imtahandan qalan ballar: bal var, amma tələbə heç bir aktiv imtahanda deyil
+  const orphanScores = (kind: ExamScoreKind) =>
+    (summary ?? [])
+      .filter((r) => (kind === "repeat" ? r.tekrar_text && !r.repeat_active : r.imtahan_text && !r.exam_active))
+      .map((r) => r.student_id);
+
+  function examScoreCell(kind: ExamScoreKind, student: Student, row: SummaryRow) {
+    const value = String((kind === "repeat" ? row.tekrar_text : row.imtahan_text) ?? "").trim();
+    const barred = kind === "main" && row.exam_barred;
+    return (
+      <span className={styles.examScore}>
+        {barred ? <span className={styles.barred}>buraxılmır (qaib)</span> : null}
+        {value ? <span>{value}</span> : barred ? null : <span className={styles.cellEmpty}>—</span>}
+        {value && canEditAttendance ? (
+          <button
+            type="button"
+            className={styles.deleteScoreBtn}
+            disabled={busy}
+            title="Balı sil"
+            aria-label={`${student.person_fullname}: balı sil`}
+            onClick={() => deleteOneExamScore(kind, student, row)}
+          >
+            Sil
+          </button>
+        ) : null}
+      </span>
+    );
+  }
+
   async function deleteAllEmptyMeetings() {
     if (!courseId) return;
     const emptyIds = (grid?.meetings ?? [])
@@ -874,10 +950,40 @@ export function AdminJournalClient({
                 PDF
               </button>
             ) : null}
+            {evalView === "exam" && canEditAttendance
+              ? (["main", "repeat"] as const).map((kind) => {
+                  const ids = orphanScores(kind);
+                  if (ids.length < 1) return null;
+                  const label = kind === "repeat" ? "təkrar imtahan" : "imtahan";
+                  return (
+                    <div key={kind} className={styles.orphanBox}>
+                      <span>
+                        {ids.length} tələbənin {label} balı var, amma aktiv {label} yoxdur (imtahan silinib və ya bal
+                        imtahansız yazılıb).
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.deleteScoreBtn}
+                        disabled={busy}
+                        onClick={() =>
+                          void deleteExamScores(
+                            kind,
+                            ids,
+                            `${ids.length} tələbənin ${label} balı silinsin? Yarımqrup filterindən asılı olmayaraq hamısı silinəcək.`,
+                            false,
+                          )
+                        }
+                      >
+                        Hamısını sil ({ids.length})
+                      </button>
+                    </div>
+                  );
+                })
+              : null}
             {summary == null ? (
               <p className={styles.empty}>Ümumi ballar yüklənmədi.</p>
             ) : (
-              <table className={`${styles.table} ${styles.summaryTable}`}>
+              <table className={`${styles.table} ${evalView === "exam" ? styles.examTable : styles.summaryTable}`}>
                 <thead>
                   <tr>
                     <th className={`${styles.th} ${styles.nameCol}`}>Tələbə</th>
@@ -927,13 +1033,17 @@ export function AdminJournalClient({
                             </>
                           ) : null}
                           <td className={`${styles.td} ${styles.scoreCol}`}>
-                            {r.exam_barred ? (
+                            {evalView === "exam" ? (
+                              examScoreCell("main", s, r)
+                            ) : r.exam_barred ? (
                               <span className={styles.barred}>buraxılmır (qaib)</span>
                             ) : (
                               fmtInt(r.imtahan)
                             )}
                           </td>
-                          <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.tekrar_imtahan)}</td>
+                          <td className={`${styles.td} ${styles.scoreCol}`}>
+                            {evalView === "exam" ? examScoreCell("repeat", s, r) : fmtInt(r.tekrar_imtahan)}
+                          </td>
                           {evalView === "summary" ? (
                             <>
                               <td className={`${styles.td} ${styles.scoreCol}`}>{fmtInt(r.yekun_bal)}</td>

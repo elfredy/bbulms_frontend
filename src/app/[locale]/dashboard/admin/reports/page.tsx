@@ -28,7 +28,7 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
 
   const tabRaw = one(sp.tab);
   const tab =
-    tabRaw === "session" ? "session" : tabRaw === "graders" ? "graders" : tabRaw === "admission" ? "admission" : "exam";
+    tabRaw === "session" ? "session" : tabRaw === "graders" ? "graders" : tabRaw === "admission" ? "admission" : tabRaw === "course" ? "course" : "exam";
   const filters = {
     facultyId: one(sp.faculty_id),
     yearId: one(sp.education_year_id),
@@ -48,7 +48,9 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
                 ? "FİN üzrə: hansı müəllim neçə imtahan yoxlayıb. Excel export mümkündür."
                 : tab === "admission"
                   ? "Qrup və fənlər üzrə imtahana buraxılış. Q.b. limiti keçilibsə «buraxılmır», əks halda ✓."
-                  : "İmtahanı seçin. Vərəq açılır, oradan çap və PDF almaq olur."}
+                  : tab === "course"
+                    ? "Fənn qrupunu seçin. İmtahanda oturan bütün tələbələr bir siyahıda, hər biri öz qrupu ilə göstərilir."
+                    : "İmtahanı seçin. Vərəq açılır, oradan çap və PDF almaq olur."}
           </p>
         </div>
       </header>
@@ -59,6 +61,12 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
             href={`/${locale}/dashboard/admin/reports`}
           >
             İmtahan vərəqi
+          </a>
+          <a
+            className={`${reportTabs.tab} ${tab === "course" ? reportTabs.tabActive : ""}`}
+            href={`/${locale}/dashboard/admin/reports?tab=course`}
+          >
+            Fənn qrupları üzrə imtahan vərəqi
           </a>
           <a
             className={`${reportTabs.tab} ${tab === "admission" ? reportTabs.tabActive : ""}`}
@@ -82,11 +90,13 @@ export default async function AdminReportsPage({ params, searchParams }: Props) 
         {tab === "session" ? (
           <SessionFinalReportClient initial={filters} />
         ) : tab === "admission" ? (
-          <ExamAdmissionReportClient initial={filters} />
+          <ExamAdmissionReportClient initial={{ ...filters, courseId: one(sp.course_id) }} />
         ) : tab === "graders" ? (
           <ExamGraderReportClient initial={{ yearId: filters.yearId, semesterId: filters.semesterId }} />
         ) : (
           <ExamSheetReportClient
+            key={tab}
+            mode={tab === "course" ? "course" : "exam"}
             locale={locale}
             initial={{
               ...filters,

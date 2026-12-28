@@ -7,6 +7,7 @@ import styles from "./ExamSheetReport.module.css";
 
 type Item = {
   full_name: string;
+  group_name?: string;
   enter_code?: string;
   payment_mark?: string;
   before_point: string;
@@ -46,6 +47,8 @@ type Sheet = {
   education_level_name: string;
   semester_name: string;
   group_names: string;
+  /** Fənn qrupu vərəqi: hər tələbənin öz qrupu ayrıca sütunda */
+  show_group?: boolean;
   items: Item[];
   stats: Stats;
 };
@@ -205,11 +208,12 @@ export function ExamSheetDetailClient({
                 </p>
               </div>
             </div>
-            <table className={styles.sheetTable}>
+            <table className={`${styles.sheetTable} ${sheet.show_group ? styles.sheetTableGroup : ""}`}>
               <thead>
                 <tr>
                   <th>№</th>
                   <th>Tələbənin soyadı, adı və atasının adı</th>
+                  {sheet.show_group ? <th>Qrup</th> : null}
                   <th>Şifrə</th>
                   <th>Semestr ərzində topladığı bal</th>
                   <th>İmtahanda topladığı bal</th>
@@ -222,6 +226,7 @@ export function ExamSheetDetailClient({
                   <tr key={`${row.full_name}-${index}`}>
                     <td className={styles.center}>{index + 1}</td>
                     <td>{row.full_name}</td>
+                    {sheet.show_group ? <td className={styles.center}>{row.group_name || "—"}</td> : null}
                     <td className={styles.center}>{row.enter_code || ""}</td>
                     <td className={styles.center}>{row.before_point}</td>
                     <td className={styles.center}>{row.exam_point}</td>

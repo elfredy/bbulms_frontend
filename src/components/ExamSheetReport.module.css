@@ -163,7 +163,8 @@
 
 .date {
   width: 124px;
-  white-space: nowrap;
+  /* fənn qrupunun bir neçə imtahan tarixi ola bilər: vergüldən sonra yeni sətrə keçir */
+  white-space: normal;
 }
 
 .kind {
@@ -319,6 +320,31 @@
 .sheetTable th:nth-child(7),
 .sheetTable td:nth-child(7) {
   width: 18mm;
+}
+
+/* Qrup sütunu 3-cü yerə girəndə sonrakı sütunlar bir yer sürüşür */
+.sheetTableGroup th:nth-child(3),
+.sheetTableGroup td:nth-child(3) {
+  width: 26mm;
+}
+
+.sheetTableGroup th:nth-child(4),
+.sheetTableGroup td:nth-child(4) {
+  width: 16mm;
+}
+
+.sheetTableGroup th:nth-child(5),
+.sheetTableGroup td:nth-child(5),
+.sheetTableGroup th:nth-child(6),
+.sheetTableGroup td:nth-child(6) {
+  width: 22mm;
+}
+
+.sheetTableGroup th:nth-child(7),
+.sheetTableGroup td:nth-child(7),
+.sheetTableGroup th:nth-child(8),
+.sheetTableGroup td:nth-child(8) {
+  width: 17mm;
 }
 
 .sheetTable th,
